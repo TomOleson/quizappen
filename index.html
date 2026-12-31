@@ -8,7 +8,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <!-- Frågor laddas separat -->
   <script src="questions.js"></script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; background: #0b0f19; color: #f8fafc; min-height: 100vh; }
@@ -19,12 +18,10 @@
     .buzz-btn { background: radial-gradient(circle at 30% 28%, #fbbf24, #f59e0b 55%, #b45309 100%); box-shadow: 0 14px 0 #78350f; }
     .buzz-btn:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 4px 0 #78350f; }
     .buzz-btn:disabled { background: #334155; box-shadow: 0 8px 0 #0f172a; color: #64748b; }
-    #yt-hidden-wrap { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0.001; pointer-events: none; bottom: 0; left: 0; }
   </style>
 </head>
 <body class="antialiased">
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
-  <div id="yt-hidden-wrap"><div id="yt-player"></div></div>
   <audio id="mp3-player" preload="auto"></audio>
 
   <div class="max-w-7xl mx-auto px-4 py-5">
@@ -33,7 +30,7 @@
         <div class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-xl">♪</div>
         <div>
           <h1 class="text-xl font-black leading-none">Sound<span class="text-amber-400">Quiz</span></h1>
-          <p class="text-[11px] text-slate-400">Deezer Auto-Ljud • 3 Spellägen</p>
+          <p class="text-[11px] text-slate-400">Deezer Smart-Sök • 3 Spellägen</p>
         </div>
       </button>
       <div class="flex items-center gap-2">
@@ -45,7 +42,7 @@
     <!-- VY 1: START -->
     <section id="view-home" class="panel rounded-3xl p-6 sm:p-10 text-center space-y-6">
       <h2 class="text-3xl sm:text-5xl font-black">Skål &amp; Gott Nytt År!<br /><span class="text-amber-400">Spela i realtid.</span></h2>
-      <p class="text-sm text-slate-300 max-w-xl mx-auto">Appen hämtar automatiskt <strong>30 sekunders äkta MP3-klipp från Deezer</strong> utifrån titlarna – inga länkar behövs!</p>
+      <p class="text-sm text-slate-300 max-w-xl mx-auto">Skärpt <strong>Deezer-sökning</strong> med automatiskt filter mot covers/karaoke + 8-bitars fallback.</p>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
         <button onclick="openHostView()" class="p-6 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 space-y-2">
           <div class="text-2xl">📺</div>
@@ -135,9 +132,10 @@
             </button>
             <p id="host-audio-status" class="text-xs text-slate-400">Tryck <strong>Nästa fråga</strong> för att börja</p>
 
-            <div id="host-answer-box" class="hidden max-w-md mx-auto p-5 rounded-2xl bg-slate-900 border border-emerald-500/50">
+            <div id="host-answer-box" class="hidden max-w-md mx-auto p-5 rounded-2xl bg-slate-900 border border-emerald-500/50 space-y-1">
               <div id="host-ans-year" class="text-5xl font-black text-amber-400"></div>
-              <div id="host-ans-title" class="text-xl font-extrabold mt-1"></div>
+              <div id="host-ans-title" class="text-xl font-extrabold"></div>
+              <div id="host-ans-matched" class="text-[11px] text-slate-400 pt-1"></div>
             </div>
           </div>
 
@@ -206,9 +204,10 @@
           </div>
         </button>
         <p id="local-audio-status" class="text-xs text-slate-400">Redo</p>
-        <div id="local-answer-box" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
+        <div id="local-answer-box" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40 space-y-1">
           <div id="local-ans-year" class="text-4xl font-black text-amber-400"></div>
           <div id="local-ans-title" class="text-base font-bold"></div>
+          <div id="local-ans-matched" class="text-[11px] text-slate-400"></div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button onclick="localRevealAnswer()" class="py-3 rounded-xl bg-slate-800 font-bold text-sm">👁 Visa svar</button>
@@ -222,7 +221,7 @@
   <div id="question-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
     <div class="panel rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex justify-between items-center">
-        <h3 class="font-black">Frågebank (<span id="modal-q-count">0</span>)</h3>
+        <h3 class="font-black">Frågebank (<span id="modal-q-count">0</span>) – tryck ▶ för att testa</h3>
         <button onclick="document.getElementById('question-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-800">✕</button>
       </div>
       <div id="modal-q-list" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
@@ -242,7 +241,7 @@
     };
 
     const TARGET_CARDS = 10;
-    let useFirebase = false, db = null;
+    let useFirebase = false, db = null, lastMatchedTrack = '';
     const localChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('soundquiz_sync') : null;
     if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL) {
       try {
@@ -253,27 +252,34 @@
       } catch (e) {}
     }
 
-    // Ladda frågor från questions.js
     let questions = Array.isArray(window.DEFAULT_QUESTIONS) ? [...window.DEFAULT_QUESTIONS] : [];
 
-    // Deezer JSONP-sök (kringgår CORS direkt på GitHub Pages)
-    function fetchDeezerPreview(query) {
+    // Smart Deezer-sök (JSONP + ranking + cover/karaoke-filter)
+    function queryDeezer(q) {
       return new Promise((resolve) => {
         const cbName = 'dzCb_' + Math.random().toString(36).slice(2, 9);
         const script = document.createElement('script');
-        const timeout = setTimeout(() => { cleanup(); resolve(null); }, 4500);
+        const timeout = setTimeout(() => { cleanup(); resolve([]); }, 4500);
         function cleanup() { clearTimeout(timeout); delete window[cbName]; script.remove(); }
-        window[cbName] = (res) => {
-          cleanup();
-          const track = res && res.data && res.data.find(t => t.preview);
-          resolve(track ? track.preview : null);
-        };
-        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&output=jsonp&callback=${cbName}&limit=3`;
+        window[cbName] = (res) => { cleanup(); resolve((res && res.data) || []); };
+        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&order=RANKING&output=jsonp&callback=${cbName}&limit=10`;
         document.head.appendChild(script);
       });
     }
 
-    // Inbyggd 8-bitars fallback
+    async function fetchDeezerPreview(qObj) {
+      const badWords = /karaoke|cover|tribute|remix|lullaby|piano version|8-bit|ringtone|instrumental version|made famous/i;
+      const queries = [qObj.deezerQuery, qObj.fallbackQuery].filter(Boolean);
+      for (const query of queries) {
+        const tracks = await queryDeezer(query);
+        const clean = tracks.find(t => t.preview && !badWords.test(t.title) && !badWords.test(t.artist?.name || ''));
+        const best = clean || tracks.find(t => t.preview);
+        if (best) return { url: best.preview, label: `${best.artist?.name || 'Okänd'} – ${best.title}` };
+      }
+      return null;
+    }
+
+    // 8-bitars fallback
     let audioCtx = null;
     function playTone(ctx, freq, t, d, type = 'square', g = 0.12) {
       const o = ctx.createOscillator(), gn = ctx.createGain();
@@ -292,22 +298,20 @@
       playTone(audioCtx, 523, 0, 0.12); playTone(audioCtx, 659, 0.12, 0.18); return 400;
     }
 
-    // Ljudspelare
     const mp3 = document.getElementById('mp3-player');
     let isPlaying = false, stopTimer = null;
-
-    function hasMedia(q) {
-      return Boolean(q && (q.deezerQuery || q.synth || q.audio || q.videoId));
-    }
+    function hasMedia(q) { return Boolean(q && (q.deezerQuery || q.fallbackQuery || q.synth || q.audio)); }
 
     async function playMedia(q, statusCb) {
       stopMedia();
+      lastMatchedTrack = '';
       if (!q) return;
-      if (q.deezerQuery) {
-        if (statusCb) statusCb('Söker ljud på Deezer...');
-        const previewUrl = await fetchDeezerPreview(q.deezerQuery);
-        if (previewUrl) {
-          mp3.src = previewUrl;
+      if (q.deezerQuery || q.fallbackQuery) {
+        if (statusCb) statusCb('Söker originalversion på Deezer...');
+        const hit = await fetchDeezerPreview(q);
+        if (hit) {
+          lastMatchedTrack = `Deezer spelade: ${hit.label}`;
+          mp3.src = hit.url;
           mp3.play().then(() => {
             setPlayingUI(true);
             if (statusCb) statusCb('Spelar 30s MP3 från Deezer...');
@@ -316,6 +320,7 @@
         }
       }
       if (q.synth) {
+        lastMatchedTrack = 'Inbyggt 8-bitars ljud';
         setPlayingUI(true);
         if (statusCb) statusCb('Spelar 8-bitars ljudeffekt...');
         stopTimer = setTimeout(() => setPlayingUI(false), playSynthSFX(q.synth));
@@ -345,11 +350,9 @@
     function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
     function randomStarterCard() { const q = questions[Math.floor(Math.random()*questions.length)] || {year:1994,title:'Nokia'}; return {year:q.year, title:q.title}; }
 
-    // Navigering
     function hideAll() { ['view-home','view-host','view-player','view-local'].forEach(id=>document.getElementById(id).classList.add('hidden')); document.getElementById('header-home-btn').classList.remove('hidden'); }
     function goHome() { stopMedia(); hideAll(); document.getElementById('view-home').classList.remove('hidden'); document.getElementById('header-home-btn').classList.add('hidden'); }
 
-    // Synk
     let hostRoom = null, hostPool = [];
     let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, roundId:0, awardedRound:-1 };
 
@@ -368,7 +371,6 @@
       } else if (localChannel) localChannel.postMessage({ type:'player_event', room:code, event:ev });
     }
 
-    // TV-Värd
     function openHostView() {
       hideAll(); document.getElementById('view-host').classList.remove('hidden');
       if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random()*9000));
@@ -416,6 +418,7 @@
       if (hostState.answerVisible) {
         document.getElementById('host-ans-year').textContent = q.year;
         document.getElementById('host-ans-title').textContent = q.title;
+        document.getElementById('host-ans-matched').textContent = lastMatchedTrack;
         box.classList.remove('hidden');
         if (hostState.mode === 'timeline' && hostState.awardedRound !== hostState.roundId) {
           Object.values(hostState.placements||{}).forEach(pl => {
@@ -440,7 +443,6 @@
       ).join('') : `<p class="text-xs text-slate-500">Väntar på spelare...</p>`;
     }
 
-    // Spelare
     const playerId = 'p_' + Math.random().toString(36).slice(2,9);
     let playerName = '', playerRoom = '';
     function openPlayerView(prefill='') { hideAll(); document.getElementById('view-player').classList.remove('hidden'); if (prefill) document.getElementById('player-room-input').value = prefill; }
@@ -486,7 +488,6 @@
     function playerBuzz() { sendPlayerEvent(playerRoom, {type:'buzz', id:playerId, name:playerName}); }
     function playerSubmitYear() { sendPlayerEvent(playerRoom, {type:'guess', id:playerId, name:playerName, year:Number(document.getElementById('p-year-slider').value)}); toast('Gissning skickad!'); }
 
-    // Snabbspel
     let localPool = [], localQ = null;
     function openLocalView() { hideAll(); document.getElementById('view-local').classList.remove('hidden'); }
     function startLocalGame() { localPool = [...questions]; document.getElementById('local-setup-card').classList.add('hidden'); document.getElementById('local-game-card').classList.remove('hidden'); localNextQuestion(); }
@@ -501,14 +502,26 @@
       playMedia(localQ, m => document.getElementById('local-audio-status').textContent = m);
     }
     function toggleLocalAudio() { if (isPlaying) stopMedia(); else if (localQ) playMedia(localQ, m => document.getElementById('local-audio-status').textContent = m); }
-    function localRevealAnswer() { if (!localQ) return; document.getElementById('local-ans-year').textContent = localQ.year; document.getElementById('local-ans-title').textContent = localQ.title; document.getElementById('local-answer-box').classList.remove('hidden'); }
+    function localRevealAnswer() {
+      if (!localQ) return;
+      document.getElementById('local-ans-year').textContent = localQ.year;
+      document.getElementById('local-ans-title').textContent = localQ.title;
+      document.getElementById('local-ans-matched').textContent = lastMatchedTrack;
+      document.getElementById('local-answer-box').classList.remove('hidden');
+    }
 
-    // Frågebank
     function openQuestionModal() {
       document.getElementById('question-modal').classList.remove('hidden');
       document.getElementById('modal-q-count').textContent = questions.length;
-      document.getElementById('modal-q-list').innerHTML = questions.map(q =>
-        `<div class="flex justify-between bg-slate-900 px-3 py-2 rounded-lg"><span><strong class="text-amber-400 mr-1">${q.year}</strong>${escapeHtml(q.title)}</span><span class="text-emerald-400 font-bold">${q.deezerQuery ? 'Deezer' : q.synth ? '8-bit' : 'Saknas'}</span></div>`
+      document.getElementById('modal-q-list').innerHTML = questions.map((q, i) =>
+        `<div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg">
+          <span class="truncate"><strong class="text-amber-400 mr-1">${q.year}</strong>${escapeHtml(q.title)}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="${q.deezerQuery ? 'text-emerald-400' : q.synth ? 'text-purple-300' : 'text-red-400'} font-bold">${q.deezerQuery ? 'Deezer' : q.synth ? '8-bit' : 'Saknas'}</span>
+            ${hasMedia(q) ? `<button onclick="playMedia(questions[${i}], m => toast(m))" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-500/30">▶</button>` : ''}
+            <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q.title)}" target="_blank" class="px-2 py-1 rounded bg-slate-800">🔍</a>
+          </div>
+        </div>`
       ).join('');
     }
 
