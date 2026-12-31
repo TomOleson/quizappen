@@ -38,7 +38,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 35, year: 1980, title: "Pac-Man", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pac-man.mp3", synth: "", start: 0, end: 10 },
   { id: 27, year: 2009, title: "Minecraft – Sweden (Piano)", category: "TV-spel", deezerQuery: 'artist:"C418" track:"Sweden"', fallbackQuery: "C418 Sweden Minecraft", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 29, year: 1984, title: "Tetris – Korobeiniki (Type A)", category: "TV-spel", deezerQuery: 'track:"Korobeiniki" "Tetris"', fallbackQuery: "Tetris Theme Korobeiniki", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 30, year: 1991, title: "Sonic the Hedgehog – Green Hill Zone", category: "TV-spel", deezerQuery: 'track:"Green Hill Zone"', fallbackQuery: "Green Hill Zone Sonic", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 30, year: 1991, title: "Sonic the Hedgehog – Intro", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Sonic 1 Intro_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 31, year: 2001, title: "Halo – Huvudtemat", category: "TV-spel", deezerQuery: 'artist:"Martin O\'Donnell" track:"Halo"', fallbackQuery: "Halo Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 32, year: 2004, title: "GTA: San Andreas – Intro", category: "TV-spel", deezerQuery: 'track:"San Andreas Theme"', fallbackQuery: "GTA San Andreas Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Skyrim Theme Song - Full (Dovahkiin Song)_128k.mp3", synth: "", start: 0, end: 15 },
