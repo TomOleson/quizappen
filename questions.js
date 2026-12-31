@@ -26,6 +26,8 @@ window.DEFAULT_QUESTIONS = [
   { id: 22, year: 2001, title: "Sagan om ringen – Concerning Hobbits", category: "Film", deezerQuery: 'artist:"Howard Shore" track:"Concerning Hobbits"', fallbackQuery: "Concerning Hobbits Lord of the Rings", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 23, year: 1962, title: "James Bond – Huvudtemat", category: "Film", deezerQuery: 'artist:"John Barry" track:"James Bond Theme"', fallbackQuery: "James Bond Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 24, year: 1985, title: "Tillbaka till framtiden – Huvudtemat", category: "Film", deezerQuery: 'artist:"Alan Silvestri" track:"Back to the Future"', fallbackQuery: "Back to the Future Main Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 93, year: 1980, title: "Star Wars: Rymdimperiet slår tillbaka – 'Nooo!'", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/luke-no-yell.mp3", synth: "", start: 0, end: 10 },
+  { id: 94, year: 1951, title: "Wilhelm Scream (ljudeffekten)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/wilhelmscream.mp3", synth: "", start: 0, end: 10 },
 
   // TV-spel (med dina uppladdade original-MP3:or)
   { id: 25, year: 1985, title: "Super Mario Bros (NES)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/super-mario-bros.mp3", synth: "", start: 0, end: 15 },
@@ -47,13 +49,15 @@ window.DEFAULT_QUESTIONS = [
   { id: 39, year: 2001, title: "Windows XP – Startljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/windows-xp.mp3", synth: "", start: 0, end: 10 },
   { id: 89, year: 1996, title: "56k-modem – Uppkopplingsljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/56k-modem.mp3", synth: "", start: 0, end: 15 },
   { id: 90, year: 1999, title: "MSN Messenger – Chattljud", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/msn-messenger-chat.mp3", synth: "", start: 0, end: 10 },
+  { id: 91, year: 2014, title: "Apple Pay – Betalljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/applepay.mp3", synth: "", start: 0, end: 10 },
 
   // Svenskt
   { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", deezerQuery: 'track:"Rederiet"', fallbackQuery: "Rederiet Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 50, year: 2010, title: "Solsidan – Intro", category: "Svenskt", deezerQuery: 'track:"Solsidan"', fallbackQuery: "Solsidan Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 51, year: 1988, title: "På spåret – Intro", category: "Svenskt", deezerQuery: 'track:"På Spåret"', fallbackQuery: "På Spåret", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 51, year: 1988, title: "På spåret – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pasparetintroluuk.mp3", synth: "", start: 0, end: 15 },
   { id: 53, year: 1969, title: "Pippi Långstrump – Här kommer Pippi", category: "Svenskt", deezerQuery: 'artist:"Jan Johansson" track:"Här kommer Pippi Långstrump"', fallbackQuery: "Här kommer Pippi Långstrump", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 56, year: 2005, title: "Melodifestivalen – Vinjetten", category: "Svenskt", deezerQuery: 'track:"Melodifestivalen"', fallbackQuery: "Melodifestivalen vinjett", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 56, year: 1958, title: "Melodifestivalen (första)", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Melodifestivalen 2020 - intro_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 92, year: 1991, title: "Jeopardy! – Svenska vinjetten", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/jeopardy-theme-swedish-version.mp3", synth: "", start: 0, end: 15 },
   { id: 60, year: 2011, title: "Bron – Intro (Hollow Talk)", category: "Svenskt", deezerQuery: 'artist:"Choir of Young Believers" track:"Hollow Talk"', fallbackQuery: "Hollow Talk", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 88, year: 2007, title: "Edward Blom – När man festar, festar man rejält", category: "Svenskt", deezerQuery: 'artist:"Edward Blom" track:"När man festar"', fallbackQuery: "Edward Blom När man festar", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 86, year: 2010, title: "Bumbibjörnarna – Svenska introt", category: "Svenskt", deezerQuery: 'track:"Bumbibjörnarna"', fallbackQuery: "Bumbibjörnarna", videoId: "", audio: "", synth: "", start: 0, end: 15 },
