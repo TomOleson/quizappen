@@ -380,6 +380,23 @@
     let hostRoom = null, hostPool = [];
     let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, roundId:0, awardedRound:-1 };
 
+    function resetHostState() {
+      hostState = {
+        room: '',
+        mode: document.getElementById('host-mode')?.value || 'timeline',
+        category: document.getElementById('host-category')?.value || 'Alla',
+        players: {},
+        buzzerWinner: null,
+        buzzerLocked: false,
+        answerVisible: false,
+        currentQuestion: null,
+        guesses: {},
+        placements: {},
+        roundId: 0,
+        awardedRound: -1
+      };
+    }
+
     function pushHostState() {
       if (!hostRoom) return;
       if (useFirebase && db) db.ref(`rooms/${hostRoom}`).set(hostState);
@@ -398,17 +415,28 @@
 
     function openHostView() {
       hideAll(); document.getElementById('view-host').classList.remove('hidden');
+      resetHostState();
       if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random()*9000));
       hostState.room = hostRoom;
       document.getElementById('host-room-code').textContent = hostRoom;
       document.getElementById('host-room-code-top').textContent = hostRoom;
       const url = `${window.location.href.split('?')[0]}?room=${hostRoom}`;
       document.getElementById('host-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}`;
+      document.getElementById('host-answer-box').classList.add('hidden');
+      document.getElementById('host-q-badge').textContent = 'Redo';
+      document.getElementById('host-cat-badge').classList.add('hidden');
+      document.getElementById('host-audio-status').innerHTML = 'Tryck <strong>Nästa fråga</strong> för att börja';
       hostPool = [...questions];
       pushHostState(); renderHostUI();
       if (useFirebase && db) db.ref(`rooms/${hostRoom}`).on('value', s => { if (s.val()) { hostState = {...hostState, ...s.val()}; renderHostUI(); } });
     }
-    function closeHostRoom() { stopMedia(); if (useFirebase && db && hostRoom) db.ref(`rooms/${hostRoom}`).off(); hostRoom = null; goHome(); }
+    function closeHostRoom() {
+      stopMedia();
+      if (useFirebase && db && hostRoom) db.ref(`rooms/${hostRoom}`).off();
+      hostRoom = null;
+      resetHostState();
+      goHome();
+    }
     function copyJoinUrl() { navigator.clipboard?.writeText(`${window.location.href.split('?')[0]}?room=${hostRoom}`); toast('Länk kopierad!'); }
     function updateHostSettings() { hostState.mode = document.getElementById('host-mode').value; hostState.category = document.getElementById('host-category').value; pushHostState(); renderHostUI(); }
 
@@ -576,8 +604,14 @@
         document.getElementById('p-buzzer-feedback').textContent = st.buzzerWinner ? (st.buzzerWinner.id===playerId ? 'DU VAR FÖRST!' : `${st.buzzerWinner.name} buzzade först!`) : 'Redo!';
       }
       const ans = document.getElementById('p-answer-reveal');
-      if (st.answerVisible && st.currentQuestion) { document.getElementById('p-ans-year').textContent = st.currentQuestion.year; document.getElementById('p-ans-title').textContent = st.currentQuestion.title; ans.classList.remove('hidden'); }
-      else ans.classList.add('hidden');
+      const needsStarter = st.mode === 'timeline' && !tl.length;
+      if (st.answerVisible && st.currentQuestion && !needsStarter) {
+        document.getElementById('p-ans-year').textContent = st.currentQuestion.year;
+        document.getElementById('p-ans-title').textContent = st.currentQuestion.title;
+        ans.classList.remove('hidden');
+      } else {
+        ans.classList.add('hidden');
+      }
     }
     function playerBuzz() { sendPlayerEvent(playerRoom, {type:'buzz', id:playerId, name:playerName}); }
     function playerSubmitYear() { sendPlayerEvent(playerRoom, {type:'guess', id:playerId, name:playerName, year:Number(document.getElementById('p-year-slider').value)}); toast('Gissning skickad!'); }
