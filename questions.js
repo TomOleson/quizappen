@@ -5,7 +5,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 3, year: 2005, title: "The Office (US) – Intro", category: "TV-serie", deezerQuery: 'artist:"Jay Ferguson" track:"The Office"', fallbackQuery: "The Office US Theme Song", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 4, year: 1989, title: "The Simpsons – Intro", category: "TV-serie", deezerQuery: 'artist:"Danny Elfman" track:"The Simpsons"', fallbackQuery: "The Simpsons Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 5, year: 2008, title: "Breaking Bad – Intro", category: "TV-serie", deezerQuery: 'artist:"Dave Porter" track:"Breaking Bad"', fallbackQuery: "Breaking Bad Main Title Theme", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-  { id: 6, year: 2016, title: "Stranger Things – Intro", category: "TV-serie", deezerQuery: 'artist:"Kyle Dixon" track:"Stranger Things"', fallbackQuery: "Stranger Things Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 6, year: 2016, title: "Stranger Things – Intro", category: "TV-serie", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Stranger Things _ Season 1 _ Opening - Intro HD_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 7, year: 1999, title: "The Sopranos – Intro", category: "TV-serie", deezerQuery: 'artist:"Alabama 3" track:"Woke Up This Morning"', fallbackQuery: "Woke Up This Morning Sopranos", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 8, year: 1989, title: "Seinfeld – Basslingan & Intro", category: "TV-serie", deezerQuery: 'track:"Seinfeld Theme"', fallbackQuery: "Seinfeld Theme", videoId: "", audio: "", synth: "", start: 0, end: 12 },
   { id: 9, year: 1993, title: "Arkiv X (The X-Files) – Intro", category: "TV-serie", deezerQuery: 'artist:"Mark Snow" track:"Materia Primoris"', fallbackQuery: "The X-Files Theme Mark Snow", videoId: "", audio: "", synth: "", start: 0, end: 15 },
@@ -41,6 +41,8 @@ window.DEFAULT_QUESTIONS = [
   { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", deezerQuery: 'artist:"Jeremy Soule" track:"Dragonborn"', fallbackQuery: "Skyrim Dragonborn", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", deezerQuery: 'track:"Wii Sports Theme"', fallbackQuery: "Wii Sports Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: 'artist:"Jason Paige" track:"Pokémon Theme"', fallbackQuery: "Pokemon Theme Song", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 97, year: 2009, title: "Angry Birds – Chuck (ljudeffekt)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Angry Birds Sounds_ Chuck Sound Effects_128k.mp3", synth: "", start: 0, end: 10 },
+  { id: 98, year: 2012, title: "Candy Crush Saga – Huvudtemat", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Candy Crush Saga Theme Song Soundtrack_128k.mp3", synth: "", start: 0, end: 15 },
 
   // Historia/Viral
   { id: 38, year: 2000, title: "Nokia 3310 – Klassiska ringsignalen", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nokia-3310-classic.mp3", synth: "", start: 0, end: 10 },
@@ -49,6 +51,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 89, year: 1996, title: "56k-modem – Uppkopplingsljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/56k-modem.mp3", synth: "", start: 0, end: 15 },
   { id: 90, year: 1999, title: "MSN Messenger – Chattljud", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/msn-messenger-chat.mp3", synth: "", start: 0, end: 10 },
   { id: 91, year: 2014, title: "Apple Pay – Betalljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/applepay.mp3", synth: "", start: 0, end: 10 },
+  { id: 101, year: 1996, title: "ICQ – 'Uh-oh!' (meddelandeljud)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/icq.mp3", synth: "", start: 0, end: 5 },
 
   // Svenskt
   { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", deezerQuery: 'track:"Rederiet"', fallbackQuery: "Rederiet Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
@@ -64,5 +67,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/korkortsturken.mp3", synth: "", start: 0, end: 10 },
   { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/fagelturken.mp3", synth: "", start: 0, end: 10 },
   { id: 95, year: 2012, title: "Nyhetsinslag – Jerry talar spanska", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Jerry talar spanska_128k.mp3", synth: "", start: 0, end: 15 },
-  { id: 96, year: 2011, title: "Sällsynt chans i livet", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/sallsyntchansilivet.mp3", synth: "", start: 0, end: 15 }
+  { id: 96, year: 2011, title: "Sällsynt chans i livet", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/sallsyntchansilivet.mp3", synth: "", start: 0, end: 15 },
+  { id: 99, year: 2009, title: "Ullared – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Ullared - Intro_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 100, year: 2010, title: "Kungen – 'Nej, jag tror faktiskt inte det'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nej jag tror faktiskt inte det_128k.mp3", synth: "", start: 0, end: 10 }
 ];
