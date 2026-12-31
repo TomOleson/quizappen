@@ -422,9 +422,21 @@
     function toggleHostAudio() { if (isPlaying) stopMedia(); else if (hostState.currentQuestion) playMedia(hostState.currentQuestion, m => document.getElementById('host-audio-status').textContent = m); else hostNextQuestion(); }
     function hostJudgeBuzzer(ok) {
       if (!hostState.buzzerWinner) return;
-      if (ok) { hostState.players[hostState.buzzerWinner.id].score = (hostState.players[hostState.buzzerWinner.id].score||0)+1; hostState.buzzerLocked = true; hostState.buzzerWinner = null; if (!hostState.answerVisible) hostToggleAnswer(); }
-      else { hostState.buzzerLocked = false; hostState.buzzerWinner = null; }
-      pushHostState(); renderHostUI();
+      if (ok) {
+        if (hostState.awardedRound !== hostState.roundId) {
+          const p = hostState.players[hostState.buzzerWinner.id];
+          if (p) p.score = (p.score || 0) + 1;
+          hostState.awardedRound = hostState.roundId;
+        }
+        hostState.buzzerLocked = true;
+        hostState.buzzerWinner = null;
+        if (!hostState.answerVisible) hostToggleAnswer();
+      } else {
+        hostState.buzzerLocked = false;
+        hostState.buzzerWinner = null;
+      }
+      pushHostState();
+      renderHostUI();
     }
     function hostToggleAnswer() {
       if (!hostState.currentQuestion) return;
@@ -435,6 +447,7 @@
         document.getElementById('host-ans-title').textContent = q.title;
         document.getElementById('host-ans-matched').textContent = lastMatchedTrack;
         box.classList.remove('hidden');
+
         if (hostState.mode === 'timeline' && hostState.awardedRound !== hostState.roundId) {
           Object.values(hostState.placements||{}).forEach(pl => {
             const p = hostState.players[pl.id]; if (!p) return;
@@ -444,6 +457,24 @@
             const maxY = idx<tl.length && tl[idx] ? tl[idx].year : Infinity;
             if (q.year >= minY && q.year <= maxY) { tl.push({year:q.year, title:q.title}); tl.sort((a,b)=>a.year-b.year); p.timeline = tl; }
           });
+          hostState.awardedRound = hostState.roundId;
+        } else if (hostState.mode === 'year' && hostState.awardedRound !== hostState.roundId) {
+          const allGuesses = Object.values(hostState.guesses || {});
+          if (allGuesses.length > 0) {
+            let bestDiff = Infinity;
+            allGuesses.forEach(g => {
+              const diff = Math.abs(Number(g.year) - q.year);
+              if (diff < bestDiff) bestDiff = diff;
+            });
+            allGuesses.forEach(g => {
+              const p = hostState.players[g.id];
+              if (!p) return;
+              const diff = Math.abs(Number(g.year) - q.year);
+              if (diff === bestDiff) {
+                p.score = (p.score || 0) + (diff === 0 ? 2 : 1);
+              }
+            });
+          }
           hostState.awardedRound = hostState.roundId;
         }
       } else box.classList.add('hidden');
