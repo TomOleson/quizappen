@@ -10,7 +10,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 8, year: 1989, title: "Seinfeld – Basslingan & Intro", category: "TV-serie", deezerQuery: 'track:"Seinfeld Theme"', fallbackQuery: "Seinfeld Theme", videoId: "", audio: "", synth: "", start: 0, end: 12 },
   { id: 9, year: 1993, title: "Arkiv X (The X-Files) – Intro", category: "TV-serie", deezerQuery: 'artist:"Mark Snow" track:"Materia Primoris"', fallbackQuery: "The X-Files Theme Mark Snow", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 10, year: 1990, title: "Twin Peaks – Intro", category: "TV-serie", deezerQuery: 'artist:"Angelo Badalamenti" track:"Twin Peaks Theme"', fallbackQuery: "Twin Peaks Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 11, year: 1990, title: "Fresh Prince in Bel-Air – Intro", category: "TV-serie", deezerQuery: 'artist:"DJ Jazzy Jeff" track:"Fresh Prince"', fallbackQuery: "Fresh Prince of Bel Air Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 11, year: 1990, title: "Fresh Prince in Bel-Air – Intro", category: "TV-serie", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/The Fresh Prince Of Bel Air Theme Song (Full)_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 12, year: 2018, title: "Succession – Intro", category: "TV-serie", deezerQuery: 'artist:"Nicholas Britell" track:"Succession"', fallbackQuery: "Succession Main Title Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
 
   // Film
@@ -28,6 +28,9 @@ window.DEFAULT_QUESTIONS = [
   { id: 24, year: 1985, title: "Tillbaka till framtiden – Huvudtemat", category: "Film", deezerQuery: 'artist:"Alan Silvestri" track:"Back to the Future"', fallbackQuery: "Back to the Future Main Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 93, year: 1980, title: "Star Wars: Rymdimperiet slår tillbaka – 'Nooo!'", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/luke-no-yell.mp3", synth: "", start: 0, end: 10 },
   { id: 94, year: 1951, title: "Wilhelm Scream (ljudeffekten)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/wilhelmscream.mp3", synth: "", start: 0, end: 10 },
+  { id: 106, year: 1986, title: "Pixar – Intro (Luxo Jr.)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Pixar Intro HD 1080p_128k.mp3", synth: "", start: 0, end: 10 },
+  { id: 107, year: 1923, title: "Warner Bros. – Grundades", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Warner Bros. Logo [2001-2003]_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 108, year: 1924, title: "MGM – Lejonrytet (grundades)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Intro MGM Lion_128k.mp3", synth: "", start: 0, end: 10 },
 
   // TV-spel
   { id: 25, year: 1985, title: "Super Mario Bros (NES)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/super-mario-bros.mp3", synth: "", start: 0, end: 15 },
@@ -38,11 +41,12 @@ window.DEFAULT_QUESTIONS = [
   { id: 30, year: 1991, title: "Sonic the Hedgehog – Green Hill Zone", category: "TV-spel", deezerQuery: 'track:"Green Hill Zone"', fallbackQuery: "Green Hill Zone Sonic", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 31, year: 2001, title: "Halo – Huvudtemat", category: "TV-spel", deezerQuery: 'artist:"Martin O\'Donnell" track:"Halo"', fallbackQuery: "Halo Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 32, year: 2004, title: "GTA: San Andreas – Intro", category: "TV-spel", deezerQuery: 'track:"San Andreas Theme"', fallbackQuery: "GTA San Andreas Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", deezerQuery: 'artist:"Jeremy Soule" track:"Dragonborn"', fallbackQuery: "Skyrim Dragonborn", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Skyrim Theme Song - Full (Dovahkiin Song)_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", deezerQuery: 'track:"Wii Sports Theme"', fallbackQuery: "Wii Sports Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: 'artist:"Jason Paige" track:"Pokémon Theme"', fallbackQuery: "Pokemon Theme Song", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Pokémon Säsong 01 Intro Svenska_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 97, year: 2009, title: "Angry Birds – Chuck (ljudeffekt)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Angry Birds Sounds_ Chuck Sound Effects_128k.mp3", synth: "", start: 0, end: 10 },
   { id: 98, year: 2012, title: "Candy Crush Saga – Huvudtemat", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Candy Crush Saga Theme Song Soundtrack_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 105, year: 2000, title: "The Sims 1 – Theme Song", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/The Sims 1 Theme Song_128k.mp3", synth: "", start: 0, end: 15 },
 
   // Historia/Viral
   { id: 38, year: 2000, title: "Nokia 3310 – Klassiska ringsignalen", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nokia-3310-classic.mp3", synth: "", start: 0, end: 10 },
@@ -52,12 +56,14 @@ window.DEFAULT_QUESTIONS = [
   { id: 90, year: 1999, title: "MSN Messenger – Chattljud", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/msn-messenger-chat.mp3", synth: "", start: 0, end: 10 },
   { id: 91, year: 2014, title: "Apple Pay – Betalljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/applepay.mp3", synth: "", start: 0, end: 10 },
   { id: 101, year: 1996, title: "ICQ – 'Uh-oh!' (meddelandeljud)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/icq.mp3", synth: "", start: 0, end: 5 },
+  { id: 109, year: 1919, title: "Telefon med snurrskiva (fingerskiva)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/telefonmedsnurrskiva.mp3", synth: "", start: 0, end: 10 },
+  { id: 110, year: 1967, title: "Bankomat / Uttagsautomat (ATM)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Atm machine sound_128k.mp3", synth: "", start: 0, end: 10 },
 
   // Svenskt
-  { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", deezerQuery: 'track:"Rederiet"', fallbackQuery: "Rederiet Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Rederiet Intro sesong 1_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 50, year: 2010, title: "Solsidan – Intro", category: "Svenskt", deezerQuery: 'track:"Solsidan"', fallbackQuery: "Solsidan Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 51, year: 1988, title: "På spåret – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pasparetintroluuk.mp3", synth: "", start: 0, end: 15 },
-  { id: 53, year: 1969, title: "Pippi Långstrump – Här kommer Pippi", category: "Svenskt", deezerQuery: 'artist:"Jan Johansson" track:"Här kommer Pippi Långstrump"', fallbackQuery: "Här kommer Pippi Långstrump", videoId: "", audio: "", synth: "", start: 0, end: 15 },
+  { id: 53, year: 1969, title: "Pippi Långstrump – Här kommer Pippi", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Pippi Longstocking Theme Song in Swedish_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 56, year: 1958, title: "Melodifestivalen (första)", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Melodifestivalen 2020 - intro_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 92, year: 1991, title: "Jeopardy! – Svenska vinjetten", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/jeopardy-theme-swedish-version.mp3", synth: "", start: 0, end: 15 },
   { id: 60, year: 2011, title: "Bron – Intro (Hollow Talk)", category: "Svenskt", deezerQuery: 'artist:"Choir of Young Believers" track:"Hollow Talk"', fallbackQuery: "Hollow Talk", videoId: "", audio: "", synth: "", start: 0, end: 15 },
@@ -69,5 +75,8 @@ window.DEFAULT_QUESTIONS = [
   { id: 95, year: 2012, title: "Nyhetsinslag – Jerry talar spanska", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Jerry talar spanska_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 96, year: 2011, title: "Sällsynt chans i livet", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/sallsyntchansilivet.mp3", synth: "", start: 0, end: 15 },
   { id: 99, year: 2009, title: "Ullared – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Ullared - Intro_128k.mp3", synth: "", start: 0, end: 15 },
-  { id: 100, year: 2010, title: "Kungen – 'Nej, jag tror faktiskt inte det'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nej jag tror faktiskt inte det_128k.mp3", synth: "", start: 0, end: 10 }
+  { id: 100, year: 2010, title: "Kungen – 'Nej, jag tror faktiskt inte det'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nej jag tror faktiskt inte det_128k.mp3", synth: "", start: 0, end: 10 },
+  { id: 102, year: 1976, title: "Anslagstavlan – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Anslagstavlan intro_128k.mp3", synth: "", start: 0, end: 10 },
+  { id: 103, year: 1997, title: "Vita Lögner – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Vita Lögner - Intro säsong 1_128k (1).mp3", synth: "", start: 0, end: 15 },
+  { id: 104, year: 1919, title: "Svensk Filmindustri (SF) – Grundades", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/SF_Svensk Filmindustri Vinjett_Intro 90-tal (Full HD Remake)_128k.mp3", synth: "", start: 0, end: 10 }
 ];
