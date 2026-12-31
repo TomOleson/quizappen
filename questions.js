@@ -29,7 +29,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 93, year: 1980, title: "Star Wars: Rymdimperiet slår tillbaka – 'Nooo!'", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/luke-no-yell.mp3", synth: "", start: 0, end: 10 },
   { id: 94, year: 1951, title: "Wilhelm Scream (ljudeffekten)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/wilhelmscream.mp3", synth: "", start: 0, end: 10 },
   { id: 106, year: 1986, title: "Pixar – Intro (Luxo Jr.)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Pixar Intro HD 1080p_128k.mp3", synth: "", start: 0, end: 10 },
-  { id: 107, year: 1923, title: "Warner Bros. – Grundades", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Warner Bros. Logo [2001-2003]_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 107, year: 1923, title: "Warner Bros. – Grundades", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/warnerbros.mp3", synth: "", start: 0, end: 15 },
   { id: 108, year: 1924, title: "MGM – Lejonrytet (grundades)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Intro MGM Lion_128k.mp3", synth: "", start: 0, end: 10 },
 
   // TV-spel
@@ -43,7 +43,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 32, year: 2004, title: "GTA: San Andreas – Intro", category: "TV-spel", deezerQuery: 'track:"San Andreas Theme"', fallbackQuery: "GTA San Andreas Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Skyrim Theme Song - Full (Dovahkiin Song)_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", deezerQuery: 'track:"Wii Sports Theme"', fallbackQuery: "Wii Sports Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Pokémon Säsong 01 Intro Svenska_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pokemon.mp3", synth: "", start: 0, end: 15 },
   { id: 97, year: 2009, title: "Angry Birds – Chuck (ljudeffekt)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Angry Birds Sounds_ Chuck Sound Effects_128k.mp3", synth: "", start: 0, end: 10 },
   { id: 98, year: 2012, title: "Candy Crush Saga – Huvudtemat", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Candy Crush Saga Theme Song Soundtrack_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 105, year: 2000, title: "The Sims 1 – Theme Song", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/The Sims 1 Theme Song_128k.mp3", synth: "", start: 0, end: 15 },
@@ -55,7 +55,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 89, year: 1996, title: "56k-modem – Uppkopplingsljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/56k-modem.mp3", synth: "", start: 0, end: 15 },
   { id: 90, year: 1999, title: "MSN Messenger – Chattljud", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/msn-messenger-chat.mp3", synth: "", start: 0, end: 10 },
   { id: 91, year: 2014, title: "Apple Pay – Betalljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/applepay.mp3", synth: "", start: 0, end: 10 },
-  { id: 101, year: 1996, title: "ICQ – 'Uh-oh!' (meddelandeljud)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/icq.mp3", synth: "", start: 0, end: 5 },
+  { id: 101, year: 1996, title: "ICQ – 'Uh-oh!' (meddelandeljud)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/ICQ Sounds_128k.mp3", synth: "", start: 0, end: 5 },
   { id: 109, year: 1919, title: "Telefon med snurrskiva (fingerskiva)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/telefonmedsnurrskiva.mp3", synth: "", start: 0, end: 10 },
   { id: 110, year: 1967, title: "Bankomat / Uttagsautomat (ATM)", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Atm machine sound_128k.mp3", synth: "", start: 0, end: 10 },
 
@@ -74,9 +74,9 @@ window.DEFAULT_QUESTIONS = [
   { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/fagelturken.mp3", synth: "", start: 0, end: 10 },
   { id: 95, year: 2012, title: "Nyhetsinslag – Jerry talar spanska", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Jerry talar spanska_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 96, year: 2011, title: "Sällsynt chans i livet", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/sallsyntchansilivet.mp3", synth: "", start: 0, end: 15 },
-  { id: 99, year: 2009, title: "Ullared – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Ullared - Intro_128k.mp3", synth: "", start: 0, end: 15 },
-  { id: 100, year: 2010, title: "Kungen – 'Nej, jag tror faktiskt inte det'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nej jag tror faktiskt inte det_128k.mp3", synth: "", start: 0, end: 10 },
+  { id: 99, year: 2009, title: "Ullared – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/ullared.mp3", synth: "", start: 0, end: 15 },
+  { id: 100, year: 2010, title: "Kungen – 'Nej, jag tror faktiskt inte det'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/kungen.mp3", synth: "", start: 0, end: 10 },
   { id: 102, year: 1976, title: "Anslagstavlan – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Anslagstavlan intro_128k.mp3", synth: "", start: 0, end: 10 },
-  { id: 103, year: 1997, title: "Vita Lögner – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Vita Lögner - Intro säsong 1_128k (1).mp3", synth: "", start: 0, end: 15 },
-  { id: 104, year: 1919, title: "Svensk Filmindustri (SF) – Grundades", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/SF_Svensk Filmindustri Vinjett_Intro 90-tal (Full HD Remake)_128k.mp3", synth: "", start: 0, end: 10 }
+  { id: 103, year: 1997, title: "Vita Lögner – Intro", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/vitalogner.mp3", synth: "", start: 0, end: 15 },
+  { id: 104, year: 1919, title: "Svensk Filmindustri (SF) – Grundades", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/svenskfilmindustri.mp3", synth: "", start: 0, end: 10 }
 ];
