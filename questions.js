@@ -29,7 +29,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 93, year: 1980, title: "Star Wars: Rymdimperiet slår tillbaka – 'Nooo!'", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/luke-no-yell.mp3", synth: "", start: 0, end: 10 },
   { id: 94, year: 1951, title: "Wilhelm Scream (ljudeffekten)", category: "Film", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/wilhelmscream.mp3", synth: "", start: 0, end: 10 },
 
-  // TV-spel (med dina uppladdade original-MP3:or)
+  // TV-spel
   { id: 25, year: 1985, title: "Super Mario Bros (NES)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/super-mario-bros.mp3", synth: "", start: 0, end: 15 },
   { id: 28, year: 1991, title: "The Legend of Zelda: A Link to the Past", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/1-a-title-link-to-the-past.mp3", synth: "", start: 0, end: 15 },
   { id: 35, year: 1980, title: "Pac-Man", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pac-man.mp3", synth: "", start: 0, end: 10 },
@@ -42,7 +42,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", deezerQuery: 'track:"Wii Sports Theme"', fallbackQuery: "Wii Sports Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: 'artist:"Jason Paige" track:"Pokémon Theme"', fallbackQuery: "Pokemon Theme Song", videoId: "", audio: "", synth: "", start: 0, end: 15 },
 
-  // Historia/Viral (med dina uppladdade original-MP3:or)
+  // Historia/Viral
   { id: 38, year: 2000, title: "Nokia 3310 – Klassiska ringsignalen", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nokia-3310-classic.mp3", synth: "", start: 0, end: 10 },
   { id: 46, year: 2016, title: "Netflix – Ta-dum!", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/netflix-thud.mp3", synth: "", start: 0, end: 10 },
   { id: 39, year: 2001, title: "Windows XP – Startljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/windows-xp.mp3", synth: "", start: 0, end: 10 },
@@ -60,7 +60,9 @@ window.DEFAULT_QUESTIONS = [
   { id: 60, year: 2011, title: "Bron – Intro (Hollow Talk)", category: "Svenskt", deezerQuery: 'artist:"Choir of Young Believers" track:"Hollow Talk"', fallbackQuery: "Hollow Talk", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 88, year: 2007, title: "Edward Blom – När man festar, festar man rejält", category: "Svenskt", deezerQuery: 'artist:"Edward Blom" track:"När man festar"', fallbackQuery: "Edward Blom När man festar", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 86, year: 2010, title: "Bumbibjörnarna – Svenska introt", category: "Svenskt", deezerQuery: 'track:"Bumbibjörnarna"', fallbackQuery: "Bumbibjörnarna", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 76, year: 2007, title: "Skogsturken – 'Vem var det som kasta?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "bzUiA9tjn6E", audio: "", synth: "", start: 0, end: 6 },
-  { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "YO__alwymYQ", audio: "", synth: "", start: 0, end: 8 },
-  { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "zQ2Q5JGaghc", audio: "", synth: "", start: 0, end: 6 }
+  { id: 76, year: 2007, title: "Skogsturken – 'Vem var det som kasta?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/skogsturken.mp3", synth: "", start: 0, end: 10 },
+  { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/korkortsturken.mp3", synth: "", start: 0, end: 10 },
+  { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/fagelturken.mp3", synth: "", start: 0, end: 10 },
+  { id: 95, year: 2012, title: "Nyhetsinslag – Jerry talar spanska", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Jerry talar spanska_128k.mp3", synth: "", start: 0, end: 15 },
+  { id: 96, year: 2011, title: "Sällsynt chans i livet", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/sallsyntchansilivet.mp3", synth: "", start: 0, end: 15 }
 ];
