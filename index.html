@@ -14,7 +14,7 @@
   <script src="questions.js"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
-    body { font-family: 'Inter', system-ui, sans-serif; background: #0b0f19; color: #f8fafc; min-height: 100vh; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #0b0f19; color: #f8fafc; min-height: 100vh; overscroll-behavior-y: none; }
     .panel { background: #131b2e; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
     .vinyl { background: radial-gradient(circle at center, #f59e0b 0%, #f59e0b 14%, #0b0f19 15%, #1e293b 33%, #0f172a 48%, #0b0f19 100%); }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -391,7 +391,14 @@
       ['view-home','view-host','view-player','view-local'].forEach(id=>document.getElementById(id).classList.add('hidden'));
       document.getElementById('header-home-btn').classList.remove('hidden');
     }
-    function goHome() { stopMedia(); hideAll(); document.getElementById('view-home').classList.remove('hidden'); document.getElementById('header-home-btn').classList.add('hidden'); }
+    function goHome() {
+      stopMedia();
+      hideAll();
+      localStorage.removeItem('olequiz_room');
+      localStorage.removeItem('olequiz_host_room');
+      document.getElementById('view-home').classList.remove('hidden');
+      document.getElementById('header-home-btn').classList.add('hidden');
+    }
 
     let hostRoom = null, hostPool = [];
     let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, bonusAnswers:{}, roundId:0, awardedRound:-1 };
@@ -431,11 +438,18 @@
       } else if (localChannel) localChannel.postMessage({ type:'player_event', room:code, event:ev });
     }
 
-    function openHostView() {
+    function openHostView(resumeRoom = '') {
       hideAll(); document.getElementById('view-host').classList.remove('hidden');
-      resetHostState();
-      if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random()*9000));
-      hostState.room = hostRoom;
+      hostPool = [...questions];
+      if (resumeRoom) {
+        hostRoom = resumeRoom;
+      } else {
+        resetHostState();
+        if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random()*9000));
+        hostState.room = hostRoom;
+        pushHostState();
+      }
+      localStorage.setItem('olequiz_host_room', hostRoom);
       document.getElementById('host-room-code').textContent = hostRoom;
       document.getElementById('host-room-code-top').textContent = hostRoom;
       const url = `${window.location.href.split('?')[0]}?room=${hostRoom}`;
@@ -444,13 +458,13 @@
       document.getElementById('host-q-badge').textContent = 'Redo';
       document.getElementById('host-cat-badge').classList.add('hidden');
       document.getElementById('host-audio-status').innerHTML = 'Tryck <strong>Nästa fråga</strong> för att börja';
-      hostPool = [...questions];
-      pushHostState(); renderHostUI();
+      renderHostUI();
       if (useFirebase && db) db.ref(`rooms/${hostRoom}`).on('value', s => { if (s.val()) { hostState = {...hostState, ...s.val()}; renderHostUI(); } });
     }
     function closeHostRoom() {
       stopMedia();
       if (useFirebase && db && hostRoom) db.ref(`rooms/${hostRoom}`).off();
+      localStorage.removeItem('olequiz_host_room');
       hostRoom = null;
       resetHostState();
       goHome();
@@ -567,19 +581,27 @@
       ).join('') : `<p class="text-xs text-slate-500">Inga fritextsvar än...</p>`;
     }
 
-    const playerId = 'p_' + Math.random().toString(36).slice(2,9);
+    let playerId = localStorage.getItem('olequiz_pid');
+    if (!playerId) {
+      playerId = 'p_' + Math.random().toString(36).slice(2,9);
+      localStorage.setItem('olequiz_pid', playerId);
+    }
     let playerName = '', playerRoom = '';
     function openPlayerView(prefill='') { hideAll(); document.getElementById('view-player').classList.remove('hidden'); if (prefill) document.getElementById('player-room-input').value = prefill; }
-    function joinRoom() {
+    function joinRoom(isResume = false) {
       stopQrScanner();
       const c = document.getElementById('player-room-input').value.trim(), n = document.getElementById('player-name-input').value.trim();
-      if (c.length!==4 || !n) { toast('Ange 4-siffrig kod och namn!'); return; }
+      if (c.length!==4 || !n) { if (!isResume) toast('Ange 4-siffrig kod och namn!'); return; }
       playerRoom = c; playerName = n;
+      localStorage.setItem('olequiz_room', c);
+      localStorage.setItem('olequiz_name', n);
       document.getElementById('player-join-card').classList.add('hidden');
       document.getElementById('player-game-card').classList.remove('hidden');
       document.getElementById('p-room-label').textContent = c;
       document.getElementById('p-name-label').textContent = n;
-      sendPlayerEvent(c, { type:'join', player:{ id:playerId, name:n, score:0, timeline:[] } });
+      if (!isResume) {
+        sendPlayerEvent(c, { type:'join', player:{ id:playerId, name:n, score:0, timeline:[] } });
+      }
       if (useFirebase && db) db.ref(`rooms/${c}`).on('value', s => { if (s.val()) renderPlayerUI(s.val()); });
     }
     function drawStarterCard() {
@@ -793,8 +815,21 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      const r = new URLSearchParams(window.location.search).get('room');
-      if (r) openPlayerView(r);
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      const savedHostRoom = localStorage.getItem('olequiz_host_room');
+      const savedRoom = localStorage.getItem('olequiz_room');
+      const savedName = localStorage.getItem('olequiz_name');
+
+      if (urlRoom) {
+        openPlayerView(urlRoom);
+        if (savedName) document.getElementById('player-name-input').value = savedName;
+      } else if (savedHostRoom) {
+        openHostView(savedHostRoom);
+      } else if (savedRoom && savedName) {
+        openPlayerView(savedRoom);
+        document.getElementById('player-name-input').value = savedName;
+        joinRoom(true);
+      }
     });
   </script>
 </body>
