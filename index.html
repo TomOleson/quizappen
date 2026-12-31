@@ -42,7 +42,7 @@
     <!-- VY 1: START -->
     <section id="view-home" class="panel rounded-3xl p-6 sm:p-10 text-center space-y-6">
       <h2 class="text-3xl sm:text-5xl font-black">Skål &amp; Gott Nytt År!<br /><span class="text-amber-400">Spela i realtid.</span></h2>
-      <p class="text-sm text-slate-300 max-w-xl mx-auto">Skärpt <strong>Deezer-sökning</strong> med automatiskt filter mot covers/karaoke + 8-bitars fallback.</p>
+      <p class="text-sm text-slate-300 max-w-xl mx-auto">Skärpt <strong>Deezer-sökning</strong> med automatiskt filter mot covers/karaoke + <strong>✎ Byt ljud</strong> direkt i Frågebanken.</p>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
         <button onclick="openHostView()" class="p-6 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 space-y-2">
           <div class="text-2xl">📺</div>
@@ -99,7 +99,7 @@
             </select>
             <label class="flex items-center gap-2 text-xs text-slate-300">
               <input id="host-only-audio" type="checkbox" checked class="accent-amber-500" />
-              Bara frågor med ljud (Deezer / 8-bit / YT)
+              Bara frågor med ljud (Deezer / 8-bit / Manuell)
             </label>
           </div>
 
@@ -221,7 +221,7 @@
   <div id="question-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
     <div class="panel rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex justify-between items-center">
-        <h3 class="font-black">Frågebank (<span id="modal-q-count">0</span>) – tryck ▶ för att testa</h3>
+        <h3 class="font-black">Frågebank (<span id="modal-q-count">0</span>) – ✎ byt, ▶ testa</h3>
         <button onclick="document.getElementById('question-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-800">✕</button>
       </div>
       <div id="modal-q-list" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
@@ -254,7 +254,11 @@
 
     let questions = Array.isArray(window.DEFAULT_QUESTIONS) ? [...window.DEFAULT_QUESTIONS] : [];
 
-    // Smart Deezer-sök (JSONP + ranking + cover/karaoke-filter)
+    // Manuella ljud-fixar sparade lokalt i webbläsaren
+    let audioOverrides = {};
+    try { audioOverrides = JSON.parse(localStorage.getItem('soundquiz_overrides') || '{}'); } catch (e) {}
+    questions = questions.map(q => audioOverrides[q.id] ? { ...q, ...audioOverrides[q.id] } : q);
+
     function queryDeezer(q) {
       return new Promise((resolve) => {
         const cbName = 'dzCb_' + Math.random().toString(36).slice(2, 9);
@@ -279,7 +283,6 @@
       return null;
     }
 
-    // 8-bitars fallback
     let audioCtx = null;
     function playTone(ctx, freq, t, d, type = 'square', g = 0.12) {
       const o = ctx.createOscillator(), gn = ctx.createGain();
@@ -300,12 +303,25 @@
 
     const mp3 = document.getElementById('mp3-player');
     let isPlaying = false, stopTimer = null;
-    function hasMedia(q) { return Boolean(q && (q.deezerQuery || q.fallbackQuery || q.synth || q.audio)); }
+    function hasMedia(q) { return Boolean(q && (q.audio || q.deezerQuery || q.fallbackQuery || q.synth)); }
 
     async function playMedia(q, statusCb) {
       stopMedia();
       lastMatchedTrack = '';
       if (!q) return;
+
+      // 1. Din manuella MP3-länk går ALLTID först
+      if (q.audio && q.audio.trim()) {
+        lastMatchedTrack = 'Manuell länk (Admin)';
+        mp3.src = q.audio.trim();
+        mp3.play().then(() => {
+          setPlayingUI(true);
+          if (statusCb) statusCb('Spelar din manuella länk...');
+        }).catch(() => toast('Kunde inte spela MP3-länken.'));
+        return;
+      }
+
+      // 2. Deezer Smart-Sök
       if (q.deezerQuery || q.fallbackQuery) {
         if (statusCb) statusCb('Söker originalversion på Deezer...');
         const hit = await fetchDeezerPreview(q);
@@ -319,16 +335,13 @@
           return;
         }
       }
+
+      // 3. 8-bitars fallback
       if (q.synth) {
         lastMatchedTrack = 'Inbyggt 8-bitars ljud';
         setPlayingUI(true);
         if (statusCb) statusCb('Spelar 8-bitars ljudeffekt...');
         stopTimer = setTimeout(() => setPlayingUI(false), playSynthSFX(q.synth));
-        return;
-      }
-      if (q.audio) {
-        mp3.src = q.audio;
-        mp3.play().then(() => { setPlayingUI(true); if (statusCb) statusCb('Spelar MP3...'); });
         return;
       }
       if (statusCb) statusCb('Inget ljud hittat för denna fråga.');
@@ -510,19 +523,51 @@
       document.getElementById('local-answer-box').classList.remove('hidden');
     }
 
+    function editAudioOverride(id) {
+      const q = questions.find(x => x.id === id);
+      if (!q) return;
+      const input = prompt(
+        `Byt ljud för: ${q.title}\n\nKlistra in:\n• En direkt MP3-länk (https://...mp3)\n• Eller en ny Deezer-sökning (t.ex. artist:"..." track:"...")\n\nLämna tomt för att återställa:`,
+        q.audio || q.deezerQuery || ''
+      );
+      if (input === null) return;
+      const val = input.trim();
+      if (!val) {
+        delete audioOverrides[id];
+        const orig = (window.DEFAULT_QUESTIONS || []).find(x => x.id === id);
+        if (orig) Object.assign(q, orig);
+        toast('Återställd till standard!');
+      } else if (val.startsWith('http://') || val.startsWith('https://')) {
+        audioOverrides[id] = { audio: val };
+        q.audio = val;
+        toast('Manuell MP3-länk sparad!');
+      } else {
+        audioOverrides[id] = { audio: '', deezerQuery: val };
+        q.audio = '';
+        q.deezerQuery = val;
+        toast('Ny Deezer-sökning sparad!');
+      }
+      localStorage.setItem('soundquiz_overrides', JSON.stringify(audioOverrides));
+      openQuestionModal();
+    }
+
     function openQuestionModal() {
       document.getElementById('question-modal').classList.remove('hidden');
       document.getElementById('modal-q-count').textContent = questions.length;
-      document.getElementById('modal-q-list').innerHTML = questions.map((q, i) =>
-        `<div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg">
+      document.getElementById('modal-q-list').innerHTML = questions.map((q, i) => {
+        const isManual = Boolean(q.audio && q.audio.trim());
+        const statusLabel = isManual ? 'Manuell' : q.deezerQuery ? 'Deezer' : q.synth ? '8-bit' : 'Saknas';
+        const statusColor = isManual ? 'text-sky-400' : q.deezerQuery ? 'text-emerald-400' : q.synth ? 'text-purple-300' : 'text-red-400';
+        return `<div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg">
           <span class="truncate"><strong class="text-amber-400 mr-1">${q.year}</strong>${escapeHtml(q.title)}</span>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span class="${q.deezerQuery ? 'text-emerald-400' : q.synth ? 'text-purple-300' : 'text-red-400'} font-bold">${q.deezerQuery ? 'Deezer' : q.synth ? '8-bit' : 'Saknas'}</span>
+            <span class="${statusColor} font-bold">${statusLabel}</span>
+            <button onclick="editAudioOverride(${q.id})" title="Byt länk eller sökning" class="px-2 py-1 rounded bg-slate-800 hover:bg-sky-500/30 text-sky-300 font-bold">✎</button>
             ${hasMedia(q) ? `<button onclick="playMedia(questions[${i}], m => toast(m))" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-500/30">▶</button>` : ''}
             <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q.title)}" target="_blank" class="px-2 py-1 rounded bg-slate-800">🔍</a>
           </div>
-        </div>`
-      ).join('');
+        </div>`;
+      }).join('');
     }
 
     window.addEventListener('DOMContentLoaded', () => {
