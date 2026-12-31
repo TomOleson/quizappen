@@ -165,7 +165,7 @@
           </div>
           <div class="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-black" id="p-score-label">0</div>
         </div>
-        <p id="p-status-text" class="text-sm text-slate-300">Väntar...</p>
+        <p id="p-status-text" class="text-sm font-bold text-amber-300">Väntar på nästa fråga...</p>
 
         <div id="p-timeline-ui" class="hidden space-y-2 text-left"></div>
         <div id="p-buzzer-ui" class="hidden py-3">
@@ -310,7 +310,6 @@
       lastMatchedTrack = '';
       if (!q) return;
 
-      // 1. Din manuella MP3-länk går ALLTID först
       if (q.audio && q.audio.trim()) {
         lastMatchedTrack = 'Manuell länk (Admin)';
         mp3.src = q.audio.trim();
@@ -321,7 +320,6 @@
         return;
       }
 
-      // 2. Deezer Smart-Sök
       if (q.deezerQuery || q.fallbackQuery) {
         if (statusCb) statusCb('Söker originalversion på Deezer...');
         const hit = await fetchDeezerPreview(q);
@@ -336,7 +334,6 @@
         }
       }
 
-      // 3. 8-bitars fallback
       if (q.synth) {
         lastMatchedTrack = 'Inbyggt 8-bitars ljud';
         setPlayingUI(true);
@@ -474,22 +471,42 @@
       const me = (st.players && st.players[playerId]) || { score:0, timeline:[] };
       const tl = (me.timeline||[]).sort((a,b)=>a.year-b.year);
       const tlUI = document.getElementById('p-timeline-ui'), bUI = document.getElementById('p-buzzer-ui'), yUI = document.getElementById('p-year-ui');
+      const statusEl = document.getElementById('p-status-text');
+
       if (st.mode === 'timeline') {
         tlUI.classList.remove('hidden'); bUI.classList.add('hidden'); yUI.classList.add('hidden');
         document.getElementById('p-score-label').textContent = `${tl.length}/${TARGET_CARDS}`;
-        const canPlace = st.currentQuestion && !st.answerVisible && !(st.placements && st.placements[playerId]);
+        const myPlacement = st.placements && st.placements[playerId];
+        const canPlace = Boolean(st.currentQuestion) && !st.answerVisible && !myPlacement;
+        statusEl.textContent = st.answerVisible
+          ? 'Rätt svar visas nedan!'
+          : myPlacement
+            ? 'Svar skickat! Väntar på rättning...'
+            : st.currentQuestion
+              ? `🎵 Fråga #${st.roundId}: Lyssna & placera ditt kort!`
+              : 'Väntar på att värden startar nästa fråga...';
         let h = '';
         for (let i=0; i<=tl.length; i++) {
-          if (canPlace) h += `<button onclick="sendPlayerEvent('${playerRoom}',{type:'place',id:'${playerId}',name:'${escapeHtml(playerName)}',slotIndex:${i}})" class="w-full py-2 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 text-amber-300 text-xs font-black">Placera här</button>`;
+          if (canPlace) {
+            let label = 'Placera här';
+            if (i === 0 && tl.length > 0) label = `⬆ Före ${tl[0].year}`;
+            else if (i === tl.length && tl.length > 0) label = `⬇ Efter ${tl[tl.length - 1].year}`;
+            else if (i > 0 && i < tl.length) label = `Mellan ${tl[i - 1].year} och ${tl[i].year}`;
+            h += `<button onclick="sendPlayerEvent('${playerRoom}',{type:'place',id:'${playerId}',name:'${escapeHtml(playerName)}',slotIndex:${i}})" class="w-full py-2.5 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-xs font-black">${label}</button>`;
+          } else if (myPlacement && Number(myPlacement.slotIndex) === i && !st.answerVisible) {
+            h += `<div class="w-full py-2 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-xs font-black text-center">✔ Ditt kort är placerat här</div>`;
+          }
           if (i < tl.length) h += `<div class="flex gap-2 items-center bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span class="bg-amber-500 text-slate-950 px-2 py-0.5 rounded font-black">${tl[i].year}</span><span class="truncate">${escapeHtml(tl[i].title)}</span></div>`;
         }
         tlUI.innerHTML = h;
       } else if (st.mode === 'year') {
         tlUI.classList.add('hidden'); bUI.classList.add('hidden'); yUI.classList.remove('hidden');
         document.getElementById('p-score-label').textContent = me.score || 0;
+        statusEl.textContent = st.currentQuestion ? `🎵 Fråga #${st.roundId}: Gissa vilket år!` : 'Väntar på nästa fråga...';
       } else {
         tlUI.classList.add('hidden'); bUI.classList.remove('hidden'); yUI.classList.add('hidden');
         document.getElementById('p-score-label').textContent = me.score || 0;
+        statusEl.textContent = st.currentQuestion ? `🎵 Fråga #${st.roundId}: Lyssna & tryck BUZZ!` : 'Väntar på nästa fråga...';
         const btn = document.getElementById('p-buzz-btn');
         btn.disabled = Boolean(st.buzzerLocked);
         document.getElementById('p-buzzer-feedback').textContent = st.buzzerWinner ? (st.buzzerWinner.id===playerId ? 'DU VAR FÖRST!' : `${st.buzzerWinner.name} buzzade först!`) : 'Redo!';
