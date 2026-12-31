@@ -27,18 +27,12 @@ window.DEFAULT_QUESTIONS = [
   { id: 23, year: 1962, title: "James Bond – Huvudtemat", category: "Film", deezerQuery: 'artist:"John Barry" track:"James Bond Theme"', fallbackQuery: "James Bond Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 24, year: 1985, title: "Tillbaka till framtiden – Huvudtemat", category: "Film", deezerQuery: 'artist:"Alan Silvestri" track:"Back to the Future"', fallbackQuery: "Back to the Future Main Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
 
-  // TV-spel (Deezer för musik, 8-bitars fallback för ljudeffekter)
-  { id: 61, year: 1985, title: "Super Mario Bros (NES) – När man dör", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mario_die", start: 0, end: 4 },
-  { id: 62, year: 1985, title: "Super Mario Bros (NES) – Tar en svamp", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mario_powerup", start: 0, end: 3 },
-  { id: 63, year: 1985, title: "Super Mario Bros (NES) – Tar ett mynt", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mario_coin", start: 0, end: 3 },
-  { id: 64, year: 1985, title: "Super Mario Bros (NES) – 1-Up", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mario_1up", start: 0, end: 3 },
-  { id: 65, year: 1985, title: "Super Mario Bros (NES) – Grönt rör", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mario_pipe", start: 0, end: 3 },
-  { id: 66, year: 1986, title: "The Legend of Zelda – Hemligheten", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "zelda_secret", start: 0, end: 4 },
+  // TV-spel (med dina uppladdade original-MP3:or)
+  { id: 25, year: 1985, title: "Super Mario Bros (NES)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/super-mario-bros.mp3", synth: "", start: 0, end: 15 },
+  { id: 28, year: 1991, title: "The Legend of Zelda: A Link to the Past", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/1-a-title-link-to-the-past.mp3", synth: "", start: 0, end: 15 },
+  { id: 35, year: 1980, title: "Pac-Man", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pac-man.mp3", synth: "", start: 0, end: 10 },
   { id: 68, year: 1998, title: "Metal Gear Solid – Alert!", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mgs_alert", start: 0, end: 3 },
-  { id: 35, year: 1980, title: "Pac-Man – Waka-waka", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "pacman_waka", start: 0, end: 8 },
-  { id: 25, year: 1985, title: "Super Mario Bros – Overworld", category: "TV-spel", deezerQuery: 'track:"Super Mario Bros. Theme"', fallbackQuery: "Super Mario Bros Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 27, year: 2009, title: "Minecraft – Sweden (Piano)", category: "TV-spel", deezerQuery: 'artist:"C418" track:"Sweden"', fallbackQuery: "C418 Sweden Minecraft", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 28, year: 1986, title: "The Legend of Zelda – Overworld", category: "TV-spel", deezerQuery: 'track:"The Legend of Zelda" "Main Theme"', fallbackQuery: "Legend of Zelda Overworld Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 29, year: 1984, title: "Tetris – Korobeiniki (Type A)", category: "TV-spel", deezerQuery: 'track:"Korobeiniki" "Tetris"', fallbackQuery: "Tetris Theme Korobeiniki", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 30, year: 1991, title: "Sonic the Hedgehog – Green Hill Zone", category: "TV-spel", deezerQuery: 'track:"Green Hill Zone"', fallbackQuery: "Green Hill Zone Sonic", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 31, year: 2001, title: "Halo – Huvudtemat", category: "TV-spel", deezerQuery: 'artist:"Martin O\'Donnell" track:"Halo"', fallbackQuery: "Halo Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
@@ -47,10 +41,12 @@ window.DEFAULT_QUESTIONS = [
   { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", deezerQuery: 'track:"Wii Sports Theme"', fallbackQuery: "Wii Sports Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 36, year: 1996, title: "Pokémon – Theme Song", category: "TV-spel", deezerQuery: 'artist:"Jason Paige" track:"Pokémon Theme"', fallbackQuery: "Pokemon Theme Song", videoId: "", audio: "", synth: "", start: 0, end: 15 },
 
-  // Historia/Viral
-  { id: 38, year: 1994, title: "Nokia – Klassiska ringsignalen", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "nokia_ring", start: 0, end: 8 },
-  { id: 46, year: 2016, title: "Netflix – Ta-dum!", category: "Historia/Viral", deezerQuery: 'track:"Netflix Intro"', fallbackQuery: "Netflix Intro", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-  { id: 39, year: 2001, title: "Windows XP – Startljudet", category: "Historia/Viral", deezerQuery: 'track:"Windows XP Startup"', fallbackQuery: "Windows XP Startup", videoId: "", audio: "", synth: "", start: 0, end: 10 },
+  // Historia/Viral (med dina uppladdade original-MP3:or)
+  { id: 38, year: 2000, title: "Nokia 3310 – Klassiska ringsignalen", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/nokia-3310-classic.mp3", synth: "", start: 0, end: 10 },
+  { id: 46, year: 2016, title: "Netflix – Ta-dum!", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/netflix-thud.mp3", synth: "", start: 0, end: 10 },
+  { id: 39, year: 2001, title: "Windows XP – Startljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/windows-xp.mp3", synth: "", start: 0, end: 10 },
+  { id: 89, year: 1996, title: "56k-modem – Uppkopplingsljudet", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/56k-modem.mp3", synth: "", start: 0, end: 15 },
+  { id: 90, year: 1999, title: "MSN Messenger – Chattljud", category: "Historia/Viral", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/msn-messenger-chat.mp3", synth: "", start: 0, end: 10 },
 
   // Svenskt
   { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", deezerQuery: 'track:"Rederiet"', fallbackQuery: "Rederiet Theme", videoId: "", audio: "", synth: "", start: 0, end: 15 },
