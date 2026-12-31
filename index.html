@@ -12,6 +12,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="questions.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; background: #0b0f19; color: #f8fafc; min-height: 100vh; }
     .panel { background: #131b2e; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
@@ -156,6 +157,11 @@
       <div id="player-join-card" class="panel rounded-3xl p-6 space-y-4 text-center">
         <h2 class="text-2xl font-black">Gå med</h2>
         <input id="player-room-input" type="text" inputmode="numeric" maxlength="4" placeholder="Rumskod (4 siffror)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-center text-2xl font-black text-amber-400" />
+        <button type="button" onclick="toggleQrScanner()" id="qr-scan-btn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">📷 Scanna QR-kod</button>
+        <div id="qr-reader-box" class="hidden space-y-2">
+          <div id="qr-reader" class="rounded-xl overflow-hidden bg-black"></div>
+          <button type="button" onclick="stopQrScanner()" class="w-full py-2 rounded-xl bg-red-500/20 text-red-300 text-xs font-bold">Stäng kamera</button>
+        </div>
         <input id="player-name-input" type="text" maxlength="20" placeholder="Lagnamn" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-center text-lg font-bold" />
         <button onclick="joinRoom()" class="w-full py-3.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-lg">Anslut →</button>
       </div>
@@ -364,7 +370,11 @@
     function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
     function randomStarterCard() { const q = questions[Math.floor(Math.random()*questions.length)] || {year:1994,title:'Nokia'}; return {year:q.year, title:q.title}; }
 
-    function hideAll() { ['view-home','view-host','view-player','view-local'].forEach(id=>document.getElementById(id).classList.add('hidden')); document.getElementById('header-home-btn').classList.remove('hidden'); }
+    function hideAll() {
+      stopQrScanner();
+      ['view-home','view-host','view-player','view-local'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+      document.getElementById('header-home-btn').classList.remove('hidden');
+    }
     function goHome() { stopMedia(); hideAll(); document.getElementById('view-home').classList.remove('hidden'); document.getElementById('header-home-btn').classList.add('hidden'); }
 
     let hostRoom = null, hostPool = [];
@@ -493,6 +503,7 @@
     let playerName = '', playerRoom = '';
     function openPlayerView(prefill='') { hideAll(); document.getElementById('view-player').classList.remove('hidden'); if (prefill) document.getElementById('player-room-input').value = prefill; }
     function joinRoom() {
+      stopQrScanner();
       const c = document.getElementById('player-room-input').value.trim(), n = document.getElementById('player-name-input').value.trim();
       if (c.length!==4 || !n) { toast('Ange 4-siffrig kod och namn!'); return; }
       playerRoom = c; playerName = n;
@@ -638,6 +649,49 @@
           </div>
         </div>`;
       }).join('');
+    }
+
+    let qrScanner = null;
+    function toggleQrScanner() {
+      const box = document.getElementById('qr-reader-box');
+      if (!box.classList.contains('hidden')) {
+        stopQrScanner();
+        return;
+      }
+      if (typeof Html5Qrcode === 'undefined') {
+        toast('Kunde inte ladda QR-skannern.');
+        return;
+      }
+      box.classList.remove('hidden');
+      qrScanner = new Html5Qrcode('qr-reader');
+      qrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          const match = decodedText.match(/room=(\d{4})/) || decodedText.match(/\b(\d{4})\b/);
+          if (match) {
+            document.getElementById('player-room-input').value = match[1];
+            toast(`Rumskod ${match[1]} inscannad!`);
+            stopQrScanner();
+            document.getElementById('player-name-input').focus();
+          }
+        },
+        () => {}
+      ).catch(() => {
+        toast('Kunde inte öppna kameran. Kontrollera behörighet.');
+        stopQrScanner();
+      });
+    }
+
+    function stopQrScanner() {
+      const box = document.getElementById('qr-reader-box');
+      if (box) box.classList.add('hidden');
+      if (qrScanner) {
+        qrScanner.stop().then(() => {
+          qrScanner.clear();
+          qrScanner = null;
+        }).catch(() => { qrScanner = null; });
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
