@@ -33,7 +33,6 @@ window.DEFAULT_QUESTIONS = [
   { id: 25, year: 1985, title: "Super Mario Bros (NES)", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/super-mario-bros.mp3", synth: "", start: 0, end: 15 },
   { id: 28, year: 1991, title: "The Legend of Zelda: A Link to the Past", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/1-a-title-link-to-the-past.mp3", synth: "", start: 0, end: 15 },
   { id: 35, year: 1980, title: "Pac-Man", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/pac-man.mp3", synth: "", start: 0, end: 10 },
-  { id: 68, year: 1998, title: "Metal Gear Solid – Alert!", category: "TV-spel", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "mgs_alert", start: 0, end: 3 },
   { id: 27, year: 2009, title: "Minecraft – Sweden (Piano)", category: "TV-spel", deezerQuery: 'artist:"C418" track:"Sweden"', fallbackQuery: "C418 Sweden Minecraft", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 29, year: 1984, title: "Tetris – Korobeiniki (Type A)", category: "TV-spel", deezerQuery: 'track:"Korobeiniki" "Tetris"', fallbackQuery: "Tetris Theme Korobeiniki", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 30, year: 1991, title: "Sonic the Hedgehog – Green Hill Zone", category: "TV-spel", deezerQuery: 'track:"Green Hill Zone"', fallbackQuery: "Green Hill Zone Sonic", videoId: "", audio: "", synth: "", start: 0, end: 15 },
@@ -61,8 +60,7 @@ window.DEFAULT_QUESTIONS = [
   { id: 60, year: 2011, title: "Bron – Intro (Hollow Talk)", category: "Svenskt", deezerQuery: 'artist:"Choir of Young Believers" track:"Hollow Talk"', fallbackQuery: "Hollow Talk", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 88, year: 2007, title: "Edward Blom – När man festar, festar man rejält", category: "Svenskt", deezerQuery: 'artist:"Edward Blom" track:"När man festar"', fallbackQuery: "Edward Blom När man festar", videoId: "", audio: "", synth: "", start: 0, end: 15 },
   { id: 86, year: 2010, title: "Bumbibjörnarna – Svenska introt", category: "Svenskt", deezerQuery: 'track:"Bumbibjörnarna"', fallbackQuery: "Bumbibjörnarna", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-  { id: 76, year: 2007, title: "Skogsturken – 'Vem var det som kasta?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-  { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-  { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-  { id: 79, year: 2006, title: "Ansiktsburk – 'Hatten är din'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "", synth: "", start: 0, end: 10 }
+  { id: 76, year: 2007, title: "Skogsturken – 'Vem var det som kasta?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "bzUiA9tjn6E", audio: "", synth: "", start: 0, end: 6 },
+  { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "YO__alwymYQ", audio: "", synth: "", start: 0, end: 8 },
+  { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "zQ2Q5JGaghc", audio: "", synth: "", start: 0, end: 6 }
 ];
