@@ -3,540 +3,233 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SoundQuiz – Ljudquiz & Party-läge</title>
-  <!-- Tailwind CSS -->
+  <title>SoundQuiz – Hitster × Kahoot</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <!-- Firebase Compat SDK -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-
+  <!-- Frågor laddas separat -->
+  <script src="questions.js"></script>
   <style>
-    :root {
-      --bg: #0b0f19;
-      --card: #131b2e;
-      --amber: #f59e0b;
-      --emerald: #10b981;
-      --red: #ef4444;
-      --purple: #8b5cf6;
-    }
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.14), transparent 35%),
-        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.12), transparent 38%),
-        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.08), transparent 40%);
-      color: #f8fafc;
-      min-height: 100vh;
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-    }
-    .glow-amber { box-shadow: 0 0 28px rgba(245, 158, 11, 0.32); }
-    .glow-emerald { box-shadow: 0 0 28px rgba(16, 185, 129, 0.28); }
-
-    .vinyl {
-      background:
-        radial-gradient(circle at center, #f59e0b 0%, #f59e0b 14%, #0b0f19 15%, #0b0f19 18%, #1e293b 19%, #0f172a 32%, #1e293b 33%, #0f172a 48%, #1e293b 49%, #0b0f19 100%);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
-    }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #0b0f19; color: #f8fafc; min-height: 100vh; }
+    .panel { background: #131b2e; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+    .vinyl { background: radial-gradient(circle at center, #f59e0b 0%, #f59e0b 14%, #0b0f19 15%, #1e293b 33%, #0f172a 48%, #0b0f19 100%); }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .vinyl-spin { animation: spinSlow 4s linear infinite; }
-
-    .buzz-btn {
-      background: radial-gradient(circle at 30% 28%, #fbbf24, #f59e0b 55%, #b45309 100%);
-      box-shadow: 0 16px 0 #78350f, 0 26px 45px rgba(245, 158, 11, 0.42);
-      transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.15s ease;
-    }
-    .buzz-btn:active:not(:disabled) {
-      transform: translateY(12px);
-      box-shadow: 0 4px 0 #78350f, 0 10px 22px rgba(245, 158, 11, 0.3);
-    }
-    .buzz-btn:disabled {
-      background: linear-gradient(145deg, #334155, #1e293b);
-      box-shadow: 0 10px 0 #0f172a;
-      color: #64748b;
-      cursor: not-allowed;
-      filter: grayscale(0.5);
-    }
-
-    input[type="range"].year-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 14px;
-      border-radius: 999px;
-      background: #1e293b;
-      border: 1px solid rgba(255,255,255,0.1);
-      outline: none;
-    }
-    input[type="range"].year-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: #f59e0b;
-      border: 4px solid #ffffff;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-    }
-
-    #yt-hidden-wrap {
-      position: fixed;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      opacity: 0.001;
-      pointer-events: none;
-      bottom: 0;
-      left: 0;
-    }
+    .buzz-btn { background: radial-gradient(circle at 30% 28%, #fbbf24, #f59e0b 55%, #b45309 100%); box-shadow: 0 14px 0 #78350f; }
+    .buzz-btn:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 4px 0 #78350f; }
+    .buzz-btn:disabled { background: #334155; box-shadow: 0 8px 0 #0f172a; color: #64748b; }
+    #yt-hidden-wrap { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0.001; pointer-events: none; bottom: 0; left: 0; }
   </style>
 </head>
-<body class="antialiased selection:bg-amber-500 selection:text-slate-950">
-
+<body class="antialiased">
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
   <div id="yt-hidden-wrap"><div id="yt-player"></div></div>
   <audio id="mp3-player" preload="auto"></audio>
 
-  <div class="max-w-7xl mx-auto px-4 py-5 sm:py-7">
-
-    <!-- ==================== HEADER ==================== -->
+  <div class="max-w-7xl mx-auto px-4 py-5">
     <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <button onclick="goHome()" class="flex items-center gap-3 text-left group">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg group-hover:scale-105 transition">
-          ♪
-        </div>
+      <button onclick="goHome()" class="flex items-center gap-3 text-left">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-xl">♪</div>
         <div>
-          <h1 class="text-xl sm:text-2xl font-black tracking-tight leading-none text-white">
-            Sound<span class="text-amber-400">Quiz</span>
-          </h1>
-          <p class="text-[11px] font-semibold text-slate-400 mt-0.5">Hitster / Sounder × Kahoot</p>
+          <h1 class="text-xl font-black leading-none">Sound<span class="text-amber-400">Quiz</span></h1>
+          <p class="text-[11px] text-slate-400">Deezer Auto-Ljud • 3 Spellägen</p>
         </div>
       </button>
-
       <div class="flex items-center gap-2">
-        <span id="sync-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[#131b2e] border border-slate-700/80 text-slate-300">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          Lokal demo (BroadcastChannel)
-        </span>
-        <button id="header-home-btn" onclick="goHome()" class="hidden px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
-          ← Start
-        </button>
+        <span id="sync-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-[#131b2e] border border-slate-700 text-slate-300">Lokal demo</span>
+        <button id="header-home-btn" onclick="goHome()" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold">← Start</button>
       </div>
     </header>
 
-    <!-- ==================== VY 1: STARTSKÄRM ==================== -->
-    <section id="view-home" class="space-y-6">
-      <div class="panel rounded-3xl p-6 sm:p-10 text-center">
-        <div class="max-w-2xl mx-auto space-y-3">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-bold uppercase tracking-wider">
-            3 Spellägen • 90 frågor inbyggda
-          </span>
-          <h2 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-            Höj volymen. Vässa öronen.<br />
-            <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400">
-              Tävla i realtid.
-            </span>
-          </h2>
-          <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto">
-            Kör <strong>Hitster-läge</strong> (först till 10 kort på tidslinjen), <strong>Buzzer</strong> eller <strong>Årtalsgissning</strong>. Inklusive inbyggda 8-bitars TV-spelsljud!
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 text-left">
-          <button onclick="openHostView()" class="group p-6 rounded-2xl bg-gradient-to-br from-amber-500/15 to-amber-600/5 hover:from-amber-500/25 hover:to-amber-600/15 border border-amber-500/40 transition flex flex-col justify-between gap-4 glow-amber">
-            <div>
-              <div class="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-2xl font-black mb-4 group-hover:scale-105 transition">📺</div>
-              <h3 class="text-lg font-extrabold text-white">Admin / TV-värd</h3>
-              <p class="text-xs sm:text-sm text-slate-300 mt-1">Skapar rumskod &amp; QR. Välj mellan <strong>Hitster (10 kort)</strong>, <strong>Buzzer</strong> eller <strong>Årtalsgissning</strong>.</p>
-            </div>
-            <span class="text-amber-400 font-bold text-sm">Öppna TV-värd →</span>
-          </button>
-
-          <button onclick="openPlayerView()" class="group p-6 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-emerald-600/5 hover:from-emerald-500/25 hover:to-emerald-600/15 border border-emerald-500/40 transition flex flex-col justify-between gap-4">
-            <div>
-              <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center text-2xl font-black mb-4 group-hover:scale-105 transition">📱</div>
-              <h3 class="text-lg font-extrabold text-white">Gå med som Spelare</h3>
-              <p class="text-xs sm:text-sm text-slate-300 mt-1">Ange rumskod + lagnamn. Få din tidslinje, BUZZ-knapp eller årtals-slider direkt i mobilen.</p>
-            </div>
-            <span class="text-emerald-400 font-bold text-sm">Anslut nu →</span>
-          </button>
-
-          <button onclick="openLocalView()" class="group p-6 rounded-2xl bg-gradient-to-br from-purple-500/15 to-purple-600/5 hover:from-purple-500/25 hover:to-purple-600/15 border border-purple-500/40 transition flex flex-col justify-between gap-4">
-            <div>
-              <div class="w-12 h-12 rounded-2xl bg-purple-500 text-white flex items-center justify-center text-2xl font-black mb-4 group-hover:scale-105 transition">⚡</div>
-              <h3 class="text-lg font-extrabold text-white">Snabbspel (1 mobil)</h3>
-              <p class="text-xs sm:text-sm text-slate-300 mt-1">Kör direkt utan rumskod för 2–6 lag med tydlig turordning och poängtavla.</p>
-            </div>
-            <span class="text-purple-300 font-bold text-sm">Spela lokalt →</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="panel rounded-2xl p-5 flex items-start gap-3">
-          <span class="text-2xl">🃏</span>
-          <div class="text-xs text-slate-400 leading-relaxed">
-            <h4 class="text-sm font-bold text-white mb-0.5">Hitster-läge (Tidslinje)</h4>
-            Varje lag får ett slumpat startkort. Placera nästa ljud före, mellan eller efter dina kort. Först till <strong class="text-amber-400">10 kort</strong> vinner!
-          </div>
-        </div>
-        <div class="panel rounded-2xl p-5 flex items-start gap-3">
-          <span class="text-2xl">👾</span>
-          <div class="text-xs text-slate-400 leading-relaxed">
-            <h4 class="text-sm font-bold text-white mb-0.5">Inbyggda 8-bitars ljud + Frågebank (<span id="home-q-count">0</span>)</h4>
-            9 spel- och retroljud spelas direkt utan YouTube. Klicka <strong class="text-amber-300">🔍</strong> i Frågebanken för att söka upp fler klipp!
-          </div>
-        </div>
+    <!-- VY 1: START -->
+    <section id="view-home" class="panel rounded-3xl p-6 sm:p-10 text-center space-y-6">
+      <h2 class="text-3xl sm:text-5xl font-black">Skål &amp; Gott Nytt År!<br /><span class="text-amber-400">Spela i realtid.</span></h2>
+      <p class="text-sm text-slate-300 max-w-xl mx-auto">Appen hämtar automatiskt <strong>30 sekunders äkta MP3-klipp från Deezer</strong> utifrån titlarna – inga länkar behövs!</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+        <button onclick="openHostView()" class="p-6 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 space-y-2">
+          <div class="text-2xl">📺</div>
+          <h3 class="text-lg font-extrabold">TV-värd / Admin</h3>
+          <p class="text-xs text-slate-300">Hitster (10 kort), Buzzer eller Årtalsgissning.</p>
+        </button>
+        <button onclick="openPlayerView()" class="p-6 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 space-y-2">
+          <div class="text-2xl">📱</div>
+          <h3 class="text-lg font-extrabold">Spelare (Mobil)</h3>
+          <p class="text-xs text-slate-300">Gå med via rumskod och spela på mobilen.</p>
+        </button>
+        <button onclick="openLocalView()" class="p-6 rounded-2xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 space-y-2">
+          <div class="text-2xl">⚡</div>
+          <h3 class="text-lg font-extrabold">Snabbspel (1 mobil)</h3>
+          <p class="text-xs text-slate-300">Kör direkt utan rumskod för 2–6 lag.</p>
+        </button>
       </div>
     </section>
 
-    <!-- ==================== VY 2: ADMIN / TV-VÄRD ==================== -->
-    <section id="view-host" class="hidden space-y-5">
+    <!-- VY 2: TV-VÄRD -->
+    <section id="view-host" class="hidden space-y-4">
       <div class="panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center gap-2">
-            <span class="text-xs font-bold uppercase text-amber-300">Rumskod</span>
-            <span id="host-room-code-top" class="text-2xl font-black tracking-widest text-amber-400">----</span>
-          </div>
-          <span id="host-mode-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/20 border border-purple-500/30 text-purple-300">🃏 Hitster-läge</span>
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-bold text-amber-300 uppercase">Rumskod</span>
+          <span id="host-room-code-top" class="text-2xl font-black tracking-widest text-amber-400">----</span>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openQuestionModal()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
-            ✎ Frågebank (Redigera)
-          </button>
-          <button onclick="closeHostRoom()" class="px-3.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-bold transition">
-            Avsluta rum
-          </button>
+        <div class="flex gap-2">
+          <button onclick="openQuestionModal()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">✎ Frågebank</button>
+          <button onclick="closeHostRoom()" class="px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold">Avsluta</button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 space-y-4">
-          <div class="panel rounded-3xl p-5 text-center">
-            <p class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Skanna för att gå med</p>
-            <div class="text-5xl font-black tracking-widest text-amber-400 my-1.5 select-all" id="host-room-code">----</div>
-            <div class="bg-white p-2 rounded-2xl inline-block my-2 shadow-lg">
-              <img id="host-qr-img" src="" alt="QR-kod" class="w-36 h-36 rounded-lg" onerror="this.src='https://placehold.co/150x150/ffffff/0b0f19?text=QR'" />
-            </div>
-            <p id="host-join-url" class="text-[11px] text-slate-400 break-all mt-1"></p>
-            <button onclick="copyJoinUrl()" class="mt-3 w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold transition">📋 Kopiera länk</button>
+          <div class="panel rounded-3xl p-5 text-center space-y-2">
+            <div class="text-4xl font-black tracking-widest text-amber-400" id="host-room-code">----</div>
+            <img id="host-qr-img" src="" class="w-32 h-32 mx-auto rounded-lg bg-white p-1.5" />
+            <button onclick="copyJoinUrl()" class="w-full py-2 rounded-xl bg-slate-800 text-xs font-bold">📋 Kopiera länk</button>
           </div>
 
           <div class="panel rounded-3xl p-5 space-y-3">
-            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Spelinställningar</h3>
-            <div>
-              <label class="text-[11px] font-semibold text-slate-400 block mb-1">Spelläge</label>
-              <select id="host-mode" onchange="updateHostSettings()" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-400">
-                <option value="timeline">🃏 Hitster-läge (Tidslinje till 10 kort)</option>
-                <option value="buzzer">⚡ Buzzer (Först på knappen)</option>
-                <option value="year">📅 Årtalsgissning (Quiz 1950–2026)</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-[11px] font-semibold text-slate-400 block mb-1">Kategorifilter</label>
-              <select id="host-category" onchange="updateHostSettings()" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-400">
-                <option value="Alla">Alla kategorier</option>
-                <option value="TV-serie">TV-serie</option>
-                <option value="Film">Film</option>
-                <option value="TV-spel">TV-spel</option>
-                <option value="Historia/Viral">Historia/Viral</option>
-                <option value="Svenskt">Svenskt</option>
-              </select>
-            </div>
-            <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer pt-1">
-              <input id="host-only-audio" type="checkbox" class="rounded bg-slate-900 border-slate-700 accent-amber-500" />
-              Bara frågor som har ljud (inbyggt / YT / MP3)
+            <select id="host-mode" onchange="updateHostSettings()" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold">
+              <option value="timeline">🃏 Hitster-läge (10 kort)</option>
+              <option value="buzzer">⚡ Buzzer (Först på knappen)</option>
+              <option value="year">📅 Årtalsgissning</option>
+            </select>
+            <select id="host-category" onchange="updateHostSettings()" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-bold">
+              <option value="Alla">Alla kategorier</option>
+              <option value="TV-serie">TV-serie</option>
+              <option value="Film">Film</option>
+              <option value="TV-spel">TV-spel</option>
+              <option value="Historia/Viral">Historia/Viral</option>
+              <option value="Svenskt">Svenskt</option>
+            </select>
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+              <input id="host-only-audio" type="checkbox" checked class="accent-amber-500" />
+              Bara frågor med ljud (Deezer / 8-bit / YT)
             </label>
-            <button id="host-reset-timeline-btn" onclick="resetAllTimelines()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-300 transition">
-              🔄 Dela ut nya startkort (Nollställ)
-            </button>
           </div>
 
           <div class="panel rounded-3xl p-5">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Topplista (Realtid)</h3>
-              <span id="host-player-count" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">0 lag</span>
-            </div>
-            <div id="host-scoreboard" class="space-y-2 max-h-72 overflow-y-auto pr-1">
-              <p class="text-xs text-slate-500 text-center py-4">Väntar på att spelare ska ansluta...</p>
-            </div>
+            <h3 class="text-xs font-black uppercase text-slate-400 mb-3">Topplista</h3>
+            <div id="host-scoreboard" class="space-y-2"></div>
           </div>
         </div>
 
-        <div class="lg:col-span-8">
-          <div class="panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between min-h-[540px]">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <span id="host-q-badge" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300">Redo att starta</span>
-                <span id="host-cat-badge" class="hidden px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs font-bold"></span>
-              </div>
-              <div id="host-timer-display" class="px-4 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-2xl font-black text-amber-400 tabular-nums">30s</div>
-            </div>
+        <div class="lg:col-span-8 panel rounded-3xl p-6 flex flex-col justify-between min-h-[460px] text-center">
+          <div class="flex justify-between items-center">
+            <span id="host-q-badge" class="px-3 py-1 rounded-full bg-slate-800 text-xs font-bold">Redo</span>
+            <span id="host-cat-badge" class="hidden px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold"></span>
+          </div>
 
-            <div class="text-center my-auto py-6 space-y-5">
-              <!-- Vinnarbanner för Hitster-läge -->
-              <div id="host-winner-banner" class="hidden max-w-md mx-auto p-5 rounded-2xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 border-2 border-emerald-400 glow-emerald">
-                <p class="text-xs font-black uppercase tracking-widest text-emerald-300">🏆 Vi har en vinnare!</p>
-                <p id="host-winner-name" class="text-3xl font-black text-white mt-1">—</p>
-                <p class="text-xs font-semibold text-amber-300 mt-0.5">Först till 10 kort på tidslinjen!</p>
-              </div>
-
-              <!-- Buzzer-alert -->
-              <div id="host-buzzer-alert" class="hidden max-w-md mx-auto p-5 rounded-2xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 border-2 border-amber-400 glow-amber space-y-3">
-                <div>
-                  <p class="text-[11px] font-black uppercase tracking-widest text-amber-200">Först på knappen!</p>
-                  <p id="host-buzzer-name" class="text-3xl sm:text-4xl font-black text-white mt-0.5">—</p>
-                </div>
-                <div class="flex gap-2 justify-center">
-                  <button onclick="hostJudgeBuzzer(true)" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition active:scale-95">✔ Rätt (+1)</button>
-                  <button onclick="hostJudgeBuzzer(false)" class="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-400 text-white font-black text-sm transition active:scale-95">✖ Fel (Lås upp)</button>
-                </div>
-              </div>
-
-              <div class="flex flex-col items-center gap-3">
-                <button onclick="toggleHostAudio()" class="relative group focus:outline-none">
-                  <div id="host-vinyl" class="vinyl w-36 h-36 sm:w-40 sm:h-40 rounded-full flex items-center justify-center transition group-hover:scale-105">
-                    <span id="host-play-icon" class="w-14 h-14 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-2xl font-black shadow-lg">▶</span>
-                  </div>
-                </button>
-                <p id="host-audio-status" class="text-xs font-semibold text-slate-400">
-                  Tryck <strong class="text-emerald-400">Nästa fråga</strong> för att starta spelet
-                </p>
-                <button id="host-missing-audio-btn" onclick="openQuestionModal()" class="hidden px-4 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 text-xs font-bold transition">
-                  ⚠ Ljud saknas — lägg till i Frågebank
-                </button>
-              </div>
-
-              <div id="host-answer-box" class="hidden max-w-xl mx-auto p-6 rounded-2xl bg-slate-900/90 border border-emerald-500/50 glow-emerald space-y-1.5">
-                <div class="text-5xl sm:text-6xl font-black text-amber-400 tabular-nums" id="host-ans-year">1994</div>
-                <div class="text-xl sm:text-2xl font-extrabold text-white" id="host-ans-title">Titel</div>
-                <div class="text-xs font-semibold text-purple-300" id="host-ans-cat">Kategori</div>
-              </div>
-
-              <!-- Inkomna Årtalsgissningar ELLER Tidslinje-placeringar -->
-              <div id="host-guesses-box" class="hidden max-w-xl mx-auto text-left bg-slate-900/70 border border-slate-700/80 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-2">
-                  <h4 id="host-guesses-title" class="text-xs font-black uppercase tracking-wider text-slate-400">Inkomna svar</h4>
-                  <span id="host-guess-count" class="text-xs font-bold text-amber-400">0</span>
-                </div>
-                <div id="host-guesses-list" class="space-y-1.5 text-sm"></div>
+          <div class="my-auto space-y-4">
+            <div id="host-buzzer-alert" class="hidden max-w-md mx-auto p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400 space-y-2">
+              <p class="text-xs font-bold text-amber-200 uppercase">Först på knappen!</p>
+              <p id="host-buzzer-name" class="text-3xl font-black"></p>
+              <div class="flex gap-2 justify-center">
+                <button onclick="hostJudgeBuzzer(true)" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-sm">✔ Rätt (+1)</button>
+                <button onclick="hostJudgeBuzzer(false)" class="px-4 py-2 rounded-xl bg-red-500 text-white font-black text-sm">✖ Fel</button>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5 border-t border-slate-800">
-              <button onclick="toggleHostAudio()" class="py-3.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition active:scale-95">
-                <span id="host-ctrl-play-text">▶ Spela ljud</span>
-              </button>
-              <button onclick="resetHostTimer(true)" class="py-3.5 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-bold text-sm transition">
-                ⏱ Starta timer
-              </button>
-              <button onclick="hostToggleAnswer()" class="py-3.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-sm transition">
-                👁 Visa svar
-              </button>
-              <button onclick="hostNextQuestion()" class="py-3.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition active:scale-95">
-                🎲 Nästa fråga
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VY 3: SPELARE (MOBIL) ==================== -->
-    <section id="view-player" class="hidden max-w-md mx-auto">
-      <div id="player-join-card" class="panel rounded-3xl p-6 sm:p-8 space-y-5 text-center">
-        <div class="text-4xl">📱</div>
-        <h2 class="text-2xl font-black text-white">Gå med i SoundQuiz</h2>
-        <div class="space-y-3 text-left">
-          <div>
-            <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rumskod (4 siffror)</label>
-            <input id="player-room-input" type="text" inputmode="numeric" maxlength="4" placeholder="4829"
-              class="w-full mt-1 rounded-2xl bg-slate-900 border border-slate-700 px-4 py-3.5 text-center text-3xl font-black tracking-widest text-amber-400 focus:outline-none focus:border-amber-400" />
-          </div>
-          <div>
-            <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Lagnamn</label>
-            <input id="player-name-input" type="text" maxlength="20" placeholder="t.ex. Team Mario"
-              class="w-full mt-1 rounded-2xl bg-slate-900 border border-slate-700 px-4 py-3.5 text-center text-lg font-bold text-white focus:outline-none focus:border-emerald-400" />
-          </div>
-        </div>
-        <button onclick="joinRoom()" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg transition active:scale-95 glow-emerald">
-          Anslut till spelet →
-        </button>
-      </div>
-
-      <div id="player-game-card" class="hidden panel rounded-3xl p-5 sm:p-6 space-y-5 text-center">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div class="text-left">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rum <span id="p-room-label">----</span></span>
-            <h3 id="p-name-label" class="text-lg font-black text-white">Lag</h3>
-          </div>
-          <div class="px-4 py-1.5 rounded-2xl bg-amber-500/15 border border-amber-500/30">
-            <span id="p-score-title" class="text-[10px] font-bold uppercase text-amber-300 block leading-tight">Kort</span>
-            <span id="p-score-label" class="text-2xl font-black text-amber-400">0</span>
-          </div>
-        </div>
-
-        <p id="p-status-text" class="text-sm font-semibold text-slate-300">Väntar på nästa fråga...</p>
-
-        <!-- LÄGE 1: HITSTER-TIDSLINJE (10 kort) -->
-        <div id="p-timeline-ui" class="hidden space-y-2 text-left">
-          <div id="p-timeline-slots" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1"></div>
-          <p id="p-timeline-feedback" class="text-center text-sm font-bold text-emerald-400 pt-2 min-h-[22px]"></p>
-        </div>
-
-        <!-- LÄGE 2: BUZZER -->
-        <div id="p-buzzer-ui" class="hidden py-3">
-          <button id="p-buzz-btn" onclick="playerBuzz()" class="buzz-btn w-56 h-56 rounded-full text-slate-950 font-black text-4xl tracking-wider mx-auto flex items-center justify-center">
-            BUZZ!
-          </button>
-          <p id="p-buzzer-feedback" class="text-sm font-bold mt-6 min-h-[24px] text-amber-300"></p>
-        </div>
-
-        <!-- LÄGE 3: ÅRTALSGISSNING -->
-        <div id="p-year-ui" class="hidden py-2 space-y-4">
-          <div class="flex items-center justify-center gap-3">
-            <div id="p-year-value" class="text-6xl font-black text-amber-400 tabular-nums">1995</div>
-          </div>
-          <input id="p-year-slider" type="range" min="1950" max="2026" value="1995"
-            oninput="syncYearInputs(this.value)" class="year-slider w-full" />
-          <div class="flex justify-between text-xs font-bold text-slate-500"><span>1950</span><span>1988</span><span>2026</span></div>
-          <div class="flex items-center gap-2">
-            <input id="p-year-number" type="number" min="1950" max="2026" value="1995"
-              oninput="syncYearInputs(this.value)"
-              class="w-28 rounded-xl bg-slate-900 border border-slate-700 px-3 py-3 text-center font-black text-white" />
-            <button id="p-year-submit" onclick="playerSubmitYear()" class="flex-1 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-base transition active:scale-95">
-              Skicka gissning
+            <button onclick="toggleHostAudio()" class="mx-auto block">
+              <div id="host-vinyl" class="vinyl w-36 h-36 rounded-full flex items-center justify-center mx-auto">
+                <span id="host-play-icon" class="w-12 h-12 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-xl font-black">▶</span>
+              </div>
             </button>
-          </div>
-          <p id="p-year-feedback" class="text-sm font-bold text-emerald-400 min-h-[20px]"></p>
-        </div>
+            <p id="host-audio-status" class="text-xs text-slate-400">Tryck <strong>Nästa fråga</strong> för att börja</p>
 
-        <!-- Svarsvisning i mobilen -->
-        <div id="p-answer-reveal" class="hidden p-4 rounded-2xl bg-slate-900 border border-emerald-500/40 space-y-1">
-          <div id="p-ans-year" class="text-4xl font-black text-amber-400"></div>
-          <div id="p-ans-title" class="text-base font-extrabold text-white"></div>
-          <div id="p-ans-result" class="text-xs font-bold text-emerald-400 pt-1"></div>
+            <div id="host-answer-box" class="hidden max-w-md mx-auto p-5 rounded-2xl bg-slate-900 border border-emerald-500/50">
+              <div id="host-ans-year" class="text-5xl font-black text-amber-400"></div>
+              <div id="host-ans-title" class="text-xl font-extrabold mt-1"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-4 border-t border-slate-800">
+            <button onclick="toggleHostAudio()" class="py-3 rounded-xl bg-amber-500 text-slate-950 font-black text-sm">▶ Spela</button>
+            <button onclick="hostToggleAnswer()" class="py-3 rounded-xl bg-slate-800 text-white font-bold text-sm">👁 Visa svar</button>
+            <button onclick="hostNextQuestion()" class="py-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-sm">🎲 Nästa</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VY 4: SNABBSPEL (LOKALT) ==================== -->
-    <section id="view-local" class="hidden max-w-lg mx-auto space-y-4">
-      <div id="local-setup-card" class="panel rounded-3xl p-6 space-y-4">
-        <div class="text-center">
-          <h2 class="text-2xl font-black text-white">Snabbspel (1 mobil)</h2>
-          <p class="text-xs text-slate-400 mt-1">Lägg in 2–6 lag och kör direkt utan rumskod.</p>
-        </div>
-        <div>
-          <label class="text-[11px] font-bold uppercase text-slate-400 block mb-1">Kategori</label>
-          <select id="local-category" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-bold">
-            <option value="Alla">Alla kategorier</option>
-            <option value="TV-serie">TV-serie</option>
-            <option value="Film">Film</option>
-            <option value="TV-spel">TV-spel</option>
-            <option value="Historia/Viral">Historia/Viral</option>
-            <option value="Svenskt">Svenskt</option>
-          </select>
-        </div>
-        <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
-          <input id="local-only-audio" type="checkbox" checked class="rounded bg-slate-900 border-slate-700 accent-amber-500" />
-          Bara frågor som har ljud (inbyggt / YT / MP3)
-        </label>
-        <div id="local-teams-inputs" class="space-y-2">
-          <input type="text" value="Lag 1" class="local-team-name w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-bold" />
-          <input type="text" value="Lag 2" class="local-team-name w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-bold" />
-        </div>
-        <div class="flex gap-2">
-          <button onclick="addLocalTeamInput()" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">+ Lägg till lag</button>
-          <button onclick="startLocalGame()" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black">Starta spel →</button>
-        </div>
+    <!-- VY 3: SPELARE -->
+    <section id="view-player" class="hidden max-w-md mx-auto">
+      <div id="player-join-card" class="panel rounded-3xl p-6 space-y-4 text-center">
+        <h2 class="text-2xl font-black">Gå med</h2>
+        <input id="player-room-input" type="text" inputmode="numeric" maxlength="4" placeholder="Rumskod (4 siffror)" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-center text-2xl font-black text-amber-400" />
+        <input id="player-name-input" type="text" maxlength="20" placeholder="Lagnamn" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-center text-lg font-bold" />
+        <button onclick="joinRoom()" class="w-full py-3.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-lg">Anslut →</button>
       </div>
 
-      <div id="local-game-card" class="hidden panel rounded-3xl p-6 space-y-5 text-center">
-        <div id="local-scoreboard" class="flex flex-wrap gap-2 justify-center"></div>
-        <div id="local-turn-label" class="text-xs font-black uppercase tracking-widest text-amber-400">Tur: Lag 1</div>
+      <div id="player-game-card" class="hidden panel rounded-3xl p-5 space-y-4 text-center">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <div class="text-left">
+            <div class="text-[11px] text-slate-400">Rum <span id="p-room-label">----</span></div>
+            <div id="p-name-label" class="font-black text-lg">Lag</div>
+          </div>
+          <div class="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-black" id="p-score-label">0</div>
+        </div>
+        <p id="p-status-text" class="text-sm text-slate-300">Väntar...</p>
 
-        <button onclick="toggleLocalAudio()" class="mx-auto focus:outline-none">
-          <div id="local-vinyl" class="vinyl w-32 h-32 rounded-full flex items-center justify-center">
-            <span id="local-play-icon" class="w-12 h-12 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-xl font-black">▶</span>
+        <div id="p-timeline-ui" class="hidden space-y-2 text-left"></div>
+        <div id="p-buzzer-ui" class="hidden py-3">
+          <button id="p-buzz-btn" onclick="playerBuzz()" class="buzz-btn w-48 h-48 rounded-full text-slate-950 font-black text-3xl mx-auto flex items-center justify-center">BUZZ!</button>
+          <p id="p-buzzer-feedback" class="text-sm font-bold mt-4 text-amber-300"></p>
+        </div>
+        <div id="p-year-ui" class="hidden space-y-3">
+          <div id="p-year-value" class="text-5xl font-black text-amber-400">1995</div>
+          <input id="p-year-slider" type="range" min="1950" max="2026" value="1995" oninput="document.getElementById('p-year-value').textContent=this.value" class="w-full" />
+          <button id="p-year-submit" onclick="playerSubmitYear()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black">Skicka gissning</button>
+        </div>
+        <div id="p-answer-reveal" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
+          <div id="p-ans-year" class="text-3xl font-black text-amber-400"></div>
+          <div id="p-ans-title" class="text-sm font-bold"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VY 4: SNABBSPEL -->
+    <section id="view-local" class="hidden max-w-md mx-auto panel rounded-3xl p-6 text-center space-y-4">
+      <div id="local-setup-card" class="space-y-3">
+        <h2 class="text-2xl font-black">Snabbspel</h2>
+        <select id="local-category" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-bold">
+          <option value="Alla">Alla kategorier</option>
+          <option value="TV-serie">TV-serie</option>
+          <option value="Film">Film</option>
+          <option value="TV-spel">TV-spel</option>
+          <option value="Svenskt">Svenskt</option>
+        </select>
+        <button onclick="startLocalGame()" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-black">Starta →</button>
+      </div>
+      <div id="local-game-card" class="hidden space-y-4">
+        <button onclick="toggleLocalAudio()" class="mx-auto block">
+          <div id="local-vinyl" class="vinyl w-32 h-32 rounded-full flex items-center justify-center mx-auto">
+            <span id="local-play-icon" class="w-10 h-10 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-black">▶</span>
           </div>
         </button>
-        <p id="local-audio-status" class="text-xs text-slate-400">Tryck för att spela ljud</p>
-
-        <div id="local-answer-box" class="hidden p-4 rounded-2xl bg-slate-900 border border-emerald-500/40 space-y-1">
+        <p id="local-audio-status" class="text-xs text-slate-400">Redo</p>
+        <div id="local-answer-box" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
           <div id="local-ans-year" class="text-4xl font-black text-amber-400"></div>
-          <div id="local-ans-title" class="text-lg font-extrabold text-white"></div>
-          <div id="local-ans-cat" class="text-xs font-bold text-purple-300"></div>
+          <div id="local-ans-title" class="text-base font-bold"></div>
         </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="localRevealAnswer()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-sm">👁 Visa svar</button>
-          <button onclick="localNextQuestion()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-sm">🎲 Nästa ljud</button>
-          <button onclick="localAwardPoint()" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">+1 Poäng</button>
-          <button onclick="localNextTurn()" class="py-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-bold text-sm">Nästa lag →</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="localRevealAnswer()" class="py-3 rounded-xl bg-slate-800 font-bold text-sm">👁 Visa svar</button>
+          <button onclick="localNextQuestion()" class="py-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-sm">🎲 Nästa</button>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- ==================== MODAL: FRÅGEBANK ==================== -->
-  <div id="question-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="panel rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 class="text-lg font-black text-white">Frågebank &amp; Admin-redigerare</h3>
-          <p class="text-xs text-slate-400">Klicka på <strong class="text-amber-300">🔍</strong> för att söka på YouTube, eller testa de inbyggda <strong class="text-purple-300">👾 8-bitars</strong> ljuden.</p>
-        </div>
-        <button onclick="closeQuestionModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
+  <!-- MODAL: FRÅGEBANK -->
+  <div id="question-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="panel rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+        <h3 class="font-black">Frågebank (<span id="modal-q-count">0</span>)</h3>
+        <button onclick="document.getElementById('question-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-800">✕</button>
       </div>
-
-      <div class="px-5 py-3 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-bold text-slate-300"><span id="modal-q-count">0</span> frågor sparade</span>
-        <div class="flex flex-wrap gap-2">
-          <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer">
-            ↑ Importera questions.json
-            <input type="file" accept=".json" onchange="importQuestionsJSON(event)" class="hidden" />
-          </label>
-          <button onclick="exportQuestionsJSON()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
-            ↓ Exportera questions.json
-          </button>
-        </div>
-      </div>
-
-      <form id="q-form" onsubmit="saveQuestionForm(event)" class="p-5 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-900/30">
-        <input type="hidden" id="nq-edit-index" value="-1" />
-        <input id="nq-title" required placeholder="Titel (t.ex. Vänner – Intro)" class="sm:col-span-5 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold" />
-        <input id="nq-year" required type="number" min="1950" max="2026" placeholder="År" class="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold" />
-        <select id="nq-cat" class="sm:col-span-5 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold">
-          <option value="TV-serie">TV-serie</option>
-          <option value="Film">Film</option>
-          <option value="TV-spel">TV-spel</option>
-          <option value="Historia/Viral">Historia/Viral</option>
-          <option value="Svenskt">Svenskt</option>
-        </select>
-        <input id="nq-media" placeholder="YouTube videoId (eller MP3-URL)" class="sm:col-span-6 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold" />
-        <input id="nq-start" type="number" min="0" value="0" placeholder="Start (s)" class="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold" />
-        <input id="nq-end" type="number" min="1" value="12" placeholder="Stopp (s)" class="sm:col-span-2 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-semibold" />
-        <button id="nq-submit-btn" type="submit" class="sm:col-span-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2">+ Lägg till</button>
-      </form>
-
-      <div id="modal-q-list" class="p-5 overflow-y-auto space-y-2 flex-1"></div>
+      <div id="modal-q-list" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
     </div>
   </div>
 
   <script>
-    /*************************************************************************
-     * 1. FIREBASE KONFIGURATION
-     *************************************************************************/
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDBEQ5AggJsdLBs2XMIDJZQ3fSlv-0ef6k",
       authDomain: "quizappen-8f142.firebaseapp.com",
@@ -549,1095 +242,279 @@
     };
 
     const TARGET_CARDS = 10;
-    let useFirebase = false;
-    let db = null;
+    let useFirebase = false, db = null;
     const localChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('soundquiz_sync') : null;
-
     if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL) {
       try {
         firebase.initializeApp(FIREBASE_CONFIG);
         db = firebase.database();
         useFirebase = true;
-        document.getElementById('sync-badge').innerHTML =
-          `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Firebase Realtid`;
-      } catch (e) {
-        console.warn('Kunde inte starta Firebase, kör BroadcastChannel:', e);
-      }
+        document.getElementById('sync-badge').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block mr-1"></span> Firebase Realtid`;
+      } catch (e) {}
     }
 
-    /*************************************************************************
-     * 2. INBYGGD 8-BITARS LJUDMOTOR (Web Audio API)
-     *************************************************************************/
+    // Ladda frågor från questions.js
+    let questions = Array.isArray(window.DEFAULT_QUESTIONS) ? [...window.DEFAULT_QUESTIONS] : [];
+
+    // Deezer JSONP-sök (kringgår CORS direkt på GitHub Pages)
+    function fetchDeezerPreview(query) {
+      return new Promise((resolve) => {
+        const cbName = 'dzCb_' + Math.random().toString(36).slice(2, 9);
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => { cleanup(); resolve(null); }, 4500);
+        function cleanup() { clearTimeout(timeout); delete window[cbName]; script.remove(); }
+        window[cbName] = (res) => {
+          cleanup();
+          const track = res && res.data && res.data.find(t => t.preview);
+          resolve(track ? track.preview : null);
+        };
+        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&output=jsonp&callback=${cbName}&limit=3`;
+        document.head.appendChild(script);
+      });
+    }
+
+    // Inbyggd 8-bitars fallback
     let audioCtx = null;
-    function getAudioCtx() {
+    function playTone(ctx, freq, t, d, type = 'square', g = 0.12) {
+      const o = ctx.createOscillator(), gn = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime + t);
+      gn.gain.setValueAtTime(g, ctx.currentTime + t);
+      gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + d);
+      o.connect(gn); gn.connect(ctx.destination);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + d);
+    }
+    function playSynthSFX(name) {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      return audioCtx;
+      if (name === 'mario_coin') { playTone(audioCtx, 988, 0, 0.08); playTone(audioCtx, 1318, 0.08, 0.35); return 450; }
+      if (name === 'mario_die') { [[494,0,.1],[698,.1,.1],[659,.3,.12],[587,.44,.12],[523,.58,.2]].forEach(([f,t,d])=>playTone(audioCtx,f,t,d)); return 900; }
+      if (name === 'mario_1up') { [659,784,1318,1046,1175,1568].forEach((f,i)=>playTone(audioCtx,f,i*.1,.12)); return 700; }
+      playTone(audioCtx, 523, 0, 0.12); playTone(audioCtx, 659, 0.12, 0.18); return 400;
     }
 
-    function playTone(ctx, freq, startOffset, duration, type = 'square', gainVal = 0.12) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
-      gain.gain.setValueAtTime(gainVal, ctx.currentTime + startOffset);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + startOffset);
-      osc.stop(ctx.currentTime + startOffset + duration);
-    }
-
-    function playSynthSFX(name) {
-      const ctx = getAudioCtx();
-      switch (name) {
-        case 'mario_coin':
-          playTone(ctx, 987.77, 0, 0.08, 'square', 0.12);
-          playTone(ctx, 1318.51, 0.08, 0.35, 'square', 0.12);
-          return 450;
-        case 'mario_1up': {
-          const n = [659.25, 783.99, 1318.51, 1046.5, 1174.66, 1567.98];
-          n.forEach((f, i) => playTone(ctx, f, i * 0.1, 0.12, 'square', 0.1));
-          return 700;
-        }
-        case 'mario_powerup': {
-          const n = [523,659,784,1046,784,587,698,880,1174,880,659,784,987,1318,987];
-          n.forEach((f, i) => playTone(ctx, f, i * 0.06, 0.08, 'square', 0.1));
-          return 950;
-        }
-        case 'mario_pipe':
-          [0, 0.18, 0.36].forEach(d => {
-            playTone(ctx, 330, d, 0.06, 'square', 0.12);
-            playTone(ctx, 261, d + 0.05, 0.06, 'square', 0.12);
-            playTone(ctx, 196, d + 0.1, 0.07, 'square', 0.12);
-          });
-          return 600;
-        case 'mario_die': {
-          const notes = [
-            [493.88,0,0.09],[698.46,0.1,0.09],[698.46,0.28,0.09],
-            [698.46,0.38,0.12],[659.25,0.52,0.12],[587.33,0.66,0.12],[523.25,0.8,0.18],
-            [329.63,1.0,0.12],[261.63,1.15,0.25]
-          ];
-          notes.forEach(([f,t,d]) => playTone(ctx, f, t, d, 'square', 0.12));
-          return 1500;
-        }
-        case 'zelda_secret': {
-          const n = [784, 740, 622, 440, 415, 659, 830, 1046];
-          n.forEach((f, i) => playTone(ctx, f, i * 0.13, 0.15, 'triangle', 0.18));
-          return 1200;
-        }
-        case 'mgs_alert':
-          playTone(ctx, 1174, 0, 0.08, 'sawtooth', 0.15);
-          playTone(ctx, 1760, 0.06, 0.18, 'sawtooth', 0.18);
-          return 400;
-        case 'pacman_waka':
-          [0, 0.18, 0.36, 0.54, 0.72].forEach(d => {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(220, ctx.currentTime + d);
-            osc.frequency.linearRampToValueAtTime(520, ctx.currentTime + d + 0.08);
-            osc.frequency.linearRampToValueAtTime(220, ctx.currentTime + d + 0.16);
-            g.gain.setValueAtTime(0.15, ctx.currentTime + d);
-            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.17);
-            osc.connect(g); g.connect(ctx.destination);
-            osc.start(ctx.currentTime + d); osc.stop(ctx.currentTime + d + 0.17);
-          });
-          return 950;
-        case 'nokia_ring': {
-          const n = [
-            [659,0,0.12],[587,0.13,0.12],[370,0.26,0.24],[415,0.52,0.24],
-            [554,0.78,0.12],[493,0.91,0.12],[293,1.04,0.24],[329,1.3,0.24],
-            [493,1.56,0.12],[440,1.69,0.12],[277,1.82,0.24],[329,2.08,0.24],[440,2.34,0.45]
-          ];
-          n.forEach(([f,t,d]) => playTone(ctx, f, t, d, 'square', 0.1));
-          return 2900;
-        }
-        default: return 0;
-      }
-    }
-
-    /*************************************************************************
-     * 3. INBYGGD FRÅGEBANK (90 frågor)
-     *************************************************************************/
-    const DEFAULT_QUESTIONS = [
-      { id: 1, year: 1994, title: "Vänner (Friends) – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 2, year: 2011, title: "Game of Thrones – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-      { id: 3, year: 2005, title: "The Office (US) – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 4, year: 1989, title: "The Simpsons – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 5, year: 2008, title: "Breaking Bad – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 6, year: 2016, title: "Stranger Things – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 7, year: 1999, title: "The Sopranos – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 8, year: 1989, title: "Seinfeld – Basslingan & Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 9, year: 1993, title: "Arkiv X (The X-Files) – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 10, year: 1990, title: "Twin Peaks – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 11, year: 1990, title: "Fresh Prince in Bel-Air – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 12, year: 2018, title: "Succession – Intro", category: "TV-serie", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-
-      { id: 13, year: 1977, title: "Star Wars – Huvudtemat", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 14, year: 1993, title: "Jurassic Park – Huvudtemat", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-      { id: 15, year: 2001, title: "Harry Potter – Hedwig's Theme", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 16, year: 1975, title: "Hajen (Jaws) – Huvudtemat", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 17, year: 1981, title: "Indiana Jones – Raiders March", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 18, year: 1976, title: "Rocky – Gonna Fly Now", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 19, year: 2003, title: "Pirates of the Caribbean – He's a Pirate", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 20, year: 1994, title: "Lejonkungen – Circle of Life", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 21, year: 1984, title: "Ghostbusters – Ledmotivet", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 22, year: 2001, title: "Sagan om ringen – Concerning Hobbits", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 23, year: 1962, title: "James Bond – Huvudtemat", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 24, year: 1985, title: "Tillbaka till framtiden – Huvudtemat", category: "Film", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-
-      { id: 61, year: 1985, title: "Super Mario Bros (NES) – När man dör", category: "TV-spel", videoId: "", audio: "", synth: "mario_die", start: 0, end: 4 },
-      { id: 62, year: 1985, title: "Super Mario Bros (NES) – Tar en svamp (Power-up)", category: "TV-spel", videoId: "", audio: "", synth: "mario_powerup", start: 0, end: 3 },
-      { id: 63, year: 1985, title: "Super Mario Bros (NES) – Tar ett mynt (Coin)", category: "TV-spel", videoId: "", audio: "", synth: "mario_coin", start: 0, end: 3 },
-      { id: 64, year: 1985, title: "Super Mario Bros (NES) – 1-Up (Extraliv)", category: "TV-spel", videoId: "", audio: "", synth: "mario_1up", start: 0, end: 3 },
-      { id: 65, year: 1985, title: "Super Mario Bros (NES) – Går ner i ett grönt rör", category: "TV-spel", videoId: "", audio: "", synth: "mario_pipe", start: 0, end: 3 },
-      { id: 66, year: 1986, title: "The Legend of Zelda – Hemligheten / Pussellöst", category: "TV-spel", videoId: "", audio: "", synth: "zelda_secret", start: 0, end: 4 },
-      { id: 68, year: 1998, title: "Metal Gear Solid – Alert! (Utropstecknet)", category: "TV-spel", videoId: "", audio: "", synth: "mgs_alert", start: 0, end: 3 },
-      { id: 35, year: 1980, title: "Pac-Man – Waka-waka", category: "TV-spel", videoId: "", audio: "", synth: "pacman_waka", start: 0, end: 8 },
-      { id: 25, year: 1985, title: "Super Mario Bros – Overworld", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 26, year: 1999, title: "Counter-Strike – Bomb has been planted", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 27, year: 2009, title: "Minecraft – Sweden (Piano)", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 15 },
-      { id: 28, year: 1986, title: "The Legend of Zelda – Overworld", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 29, year: 1984, title: "Tetris – Korobeiniki (Type A)", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 30, year: 1991, title: "Sonic the Hedgehog – Green Hill Zone", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 31, year: 2001, title: "Halo – Huvudtemat (Körsång)", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 32, year: 2004, title: "GTA: San Andreas – Intro", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 33, year: 2011, title: "Skyrim – Dragonborn", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 34, year: 2006, title: "Wii Sports – Huvudmenyn", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 36, year: 1996, title: "Pokémon Red/Blue – Intro / Stridsmusik", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 67, year: 1986, title: "The Legend of Zelda – Öppnar en skattkista", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 69, year: 1991, title: "Sonic the Hedgehog – Tappar alla ringar", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 3 },
-      { id: 70, year: 1991, title: "Street Fighter II – Hadouken!", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 3 },
-      { id: 71, year: 1992, title: "Mortal Kombat – Finish Him!", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 4 },
-      { id: 72, year: 2009, title: "Minecraft – Creeper-väsning / Oof", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 4 },
-      { id: 73, year: 1999, title: "Counter-Strike – Fire in the hole!", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 3 },
-      { id: 74, year: 1999, title: "Counter-Strike – Headshot!", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 3 },
-      { id: 75, year: 2004, title: "World of Warcraft – Level Up-ljudet", category: "TV-spel", videoId: "", audio: "", synth: "", start: 0, end: 4 },
-
-      { id: 38, year: 1994, title: "Nokia – Klassiska ringsignalen", category: "Historia/Viral", videoId: "", audio: "", synth: "nokia_ring", start: 0, end: 8 },
-      { id: 37, year: 1969, title: "Månlandningen – Neil Armstrong", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 39, year: 2001, title: "Windows XP – Startljudet", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 40, year: 1963, title: "Martin Luther King Jr – I Have a Dream", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 41, year: 1994, title: "PlayStation 1 – Startljudet", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 42, year: 1998, title: "ICQ – Uh-oh! (Meddelandeljud)", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 43, year: 1995, title: "Windows 95 – Startljudet", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 44, year: 2003, title: "Skype – Ringsignalen", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 45, year: 1992, title: "56k-modem – Uppringningsljudet", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 46, year: 2016, title: "Netflix – Ta-dum!", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 5 },
-      { id: 47, year: 1989, title: "Game Boy – Startljudet (Pling!)", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 5 },
-      { id: 48, year: 1994, title: "THX – Deep Note (Bioljudet)", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 80, year: 2007, title: "Tysk unge spelar Unreal Tournament", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 89, year: 2007, title: "Rysk biljakt / Det här är ingen vanlig dag", category: "Historia/Viral", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-
-      { id: 49, year: 1992, title: "Rederiet – Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 50, year: 2010, title: "Solsidan – Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 51, year: 1988, title: "På spåret – Tågvisslan & Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 52, year: 1994, title: "Postkodmiljonären – Vinjetten", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 53, year: 1969, title: "Pippi Långstrump – Här kommer Pippi", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 54, year: 1991, title: "Fångarna på fortet – Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 55, year: 1997, title: "Expedition Robinson – Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 56, year: 2005, title: "Melodifestivalen – Vinjetten", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 57, year: 1990, title: "Bolibompa – Drakens intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 58, year: 1982, title: "Rapport / Aktuellt – Nyhetsvinjett", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 59, year: 2004, title: "Sunes jul / Sunes sommar – Intro", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 60, year: 2011, title: "Bron – Intro (Hollow Talk)", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 14 },
-      { id: 76, year: 2007, title: "Skogsturken – 'Vem var det som kasta?'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 77, year: 2007, title: "Körkortsturken – 'Får jag lov att säga en grej?'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 78, year: 2008, title: "Fågelturken – 'Fiskmås!'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 79, year: 2006, title: "Ansiktsburk – 'Hatten är din'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 10 },
-      { id: 81, year: 2007, title: "Glenn – 'Alla heter Glenn i Göteborg'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 82, year: 2009, title: "Bögen i buren – 'Friiii!'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 6 },
-      { id: 83, year: 2006, title: "Pappa är bäst – 'Här har ni en riktig karl'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 84, year: 2009, title: "Svensk polis – 'Sluta springa, vi har hund!'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 85, year: 2008, title: "Rånaren i Stockholm – Vingel-klipp", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 86, year: 2010, title: "Bumbibjörnarna – Svenska introt", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 12 },
-      { id: 87, year: 2008, title: "Leif GW Persson – Grymtandet / 'Ja, alltså...'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 88, year: 2007, title: "Edward Blom – 'När man festar, festar man rejält'", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 },
-      { id: 90, year: 2010, title: "Lasse Kronér – Doobidoo / Skrattklassiker", category: "Svenskt", videoId: "", audio: "", synth: "", start: 0, end: 8 }
-    ];
-
-    let questions = loadQuestions();
-    function loadQuestions() {
-      try {
-        const raw = localStorage.getItem('soundquiz_questions_v3');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch (e) {}
-      return [...DEFAULT_QUESTIONS];
-    }
-    function saveQuestions() {
-      localStorage.setItem('soundquiz_questions_v3', JSON.stringify(questions));
-      document.getElementById('home-q-count').textContent = questions.length;
-      document.getElementById('modal-q-count').textContent = questions.length;
-    }
-
-    function randomStarterCard() {
-      const q = questions[Math.floor(Math.random() * questions.length)];
-      return { year: q.year, title: q.title };
-    }
-
-    /*************************************************************************
-     * 4. TOAST & HJÄLPFUNKTIONER
-     *************************************************************************/
-    function toast(msg, type = 'info') {
-      const box = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const styles = {
-        info: 'bg-slate-800 border-slate-600 text-white',
-        success: 'bg-emerald-950/95 border-emerald-500 text-emerald-200',
-        warn: 'bg-amber-950/95 border-amber-500 text-amber-200',
-        error: 'bg-red-950/95 border-red-500 text-red-200'
-      };
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-bold shadow-2xl transition-opacity duration-300 ${styles[type] || styles.info}`;
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
-
-    /*************************************************************************
-     * 5. LJUDSPELARE (8-BITARS + YOUTUBE + MP3)
-     *************************************************************************/
-    let ytPlayer = null, ytReady = false, stopTimer = null, isPlaying = false;
+    // Ljudspelare
     const mp3 = document.getElementById('mp3-player');
-
-    (function () {
-      const s = document.createElement('script');
-      s.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(s);
-    })();
-
-    window.onYouTubeIframeAPIReady = function () {
-      ytPlayer = new YT.Player('yt-player', {
-        height: '1', width: '1',
-        playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
-        events: {
-          onReady: () => { ytReady = true; },
-          onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) setPlayingUI(false); }
-        }
-      });
-    };
+    let isPlaying = false, stopTimer = null;
 
     function hasMedia(q) {
-      return Boolean(q && ((q.synth && q.synth.trim()) || (q.videoId && q.videoId.trim()) || (q.audio && q.audio.trim())));
+      return Boolean(q && (q.deezerQuery || q.synth || q.audio || q.videoId));
     }
 
-    function playMedia(q, statusCb) {
+    async function playMedia(q, statusCb) {
       stopMedia();
       if (!q) return;
-      if (q.synth && q.synth.trim()) {
+      if (q.deezerQuery) {
+        if (statusCb) statusCb('Söker ljud på Deezer...');
+        const previewUrl = await fetchDeezerPreview(q.deezerQuery);
+        if (previewUrl) {
+          mp3.src = previewUrl;
+          mp3.play().then(() => {
+            setPlayingUI(true);
+            if (statusCb) statusCb('Spelar 30s MP3 från Deezer...');
+          }).catch(() => toast('Tryck igen för att tillåta ljud i webbläsaren.'));
+          return;
+        }
+      }
+      if (q.synth) {
         setPlayingUI(true);
-        if (statusCb) statusCb('Spelar inbyggt 8-bitars ljud...');
-        const dur = playSynthSFX(q.synth.trim());
-        stopTimer = setTimeout(() => setPlayingUI(false), Math.max(400, dur));
+        if (statusCb) statusCb('Spelar 8-bitars ljudeffekt...');
+        stopTimer = setTimeout(() => setPlayingUI(false), playSynthSFX(q.synth));
         return;
       }
-      if (q.audio && q.audio.trim()) {
-        mp3.src = q.audio.trim();
-        mp3.currentTime = Number(q.start) || 0;
-        mp3.play().then(() => {
-          setPlayingUI(true);
-          if (statusCb) statusCb('Ljudet spelas (MP3)...');
-          const dur = (Number(q.end) || 0) - (Number(q.start) || 0);
-          if (dur > 0) stopTimer = setTimeout(stopMedia, dur * 1000);
-        }).catch(() => toast('Kunde inte spela upp MP3-filen.', 'error'));
+      if (q.audio) {
+        mp3.src = q.audio;
+        mp3.play().then(() => { setPlayingUI(true); if (statusCb) statusCb('Spelar MP3...'); });
         return;
       }
-      if (q.videoId && q.videoId.trim()) {
-        if (!ytReady || !ytPlayer) { toast('YouTube-spelaren laddar, prova igen om 1 sekund.', 'warn'); return; }
-        const start = Number(q.start) || 0;
-        const end = Number(q.end) || (start + 12);
-        ytPlayer.loadVideoById({ videoId: q.videoId.trim(), startSeconds: start, endSeconds: end });
-        setPlayingUI(true);
-        if (statusCb) statusCb(`Ljudet spelas... (${start}s – ${end}s)`);
-        return;
-      }
-      toast('Ljud saknas — klicka 🔍 i Frågebank för att hitta länk!', 'warn');
-      if (statusCb) statusCb('Ljud saknas för denna fråga.');
+      if (statusCb) statusCb('Inget ljud hittat för denna fråga.');
     }
 
-    function stopMedia() {
-      clearTimeout(stopTimer);
-      if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-      mp3.pause();
-      setPlayingUI(false);
+    function stopMedia() { clearTimeout(stopTimer); mp3.pause(); setPlayingUI(false); }
+    function setPlayingUI(p) {
+      isPlaying = p;
+      ['host-vinyl', 'local-vinyl'].forEach(id => document.getElementById(id)?.classList.toggle('vinyl-spin', p));
+      ['host-play-icon', 'local-play-icon'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = p ? '⏸' : '▶'; });
     }
-
-    function setPlayingUI(playing) {
-      isPlaying = playing;
-      const hVinyl = document.getElementById('host-vinyl');
-      const lVinyl = document.getElementById('local-vinyl');
-      const hIcon = document.getElementById('host-play-icon');
-      const lIcon = document.getElementById('local-play-icon');
-      const ctrlText = document.getElementById('host-ctrl-play-text');
-      if (hVinyl) hVinyl.classList.toggle('vinyl-spin', playing);
-      if (lVinyl) lVinyl.classList.toggle('vinyl-spin', playing);
-      if (hIcon) hIcon.textContent = playing ? '⏸' : '▶';
-      if (lIcon) lIcon.textContent = playing ? '⏸' : '▶';
-      if (ctrlText) ctrlText.textContent = playing ? '⏸ Pausa ljud' : '▶ Spela ljud';
+    function toast(msg) {
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold shadow-xl';
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => el.remove(), 3000);
     }
+    function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function randomStarterCard() { const q = questions[Math.floor(Math.random()*questions.length)] || {year:1994,title:'Nokia'}; return {year:q.year, title:q.title}; }
 
-    /*************************************************************************
-     * 6. NAVIGERING
-     *************************************************************************/
-    function hideAllViews() {
-      ['view-home', 'view-host', 'view-player', 'view-local'].forEach(id =>
-        document.getElementById(id).classList.add('hidden')
-      );
-      document.getElementById('header-home-btn').classList.remove('hidden');
-    }
-    function goHome() {
-      stopMedia();
-      hideAllViews();
-      document.getElementById('view-home').classList.remove('hidden');
-      document.getElementById('header-home-btn').classList.add('hidden');
-    }
+    // Navigering
+    function hideAll() { ['view-home','view-host','view-player','view-local'].forEach(id=>document.getElementById(id).classList.add('hidden')); document.getElementById('header-home-btn').classList.remove('hidden'); }
+    function goHome() { stopMedia(); hideAll(); document.getElementById('view-home').classList.remove('hidden'); document.getElementById('header-home-btn').classList.add('hidden'); }
 
-    /*************************************************************************
-     * 7. SYNK-LAGER (FIREBASE / BROADCASTCHANNEL)
-     *************************************************************************/
-    let hostRoom = null;
-    let hostState = {
-      room: '', mode: 'timeline', category: 'Alla', players: {},
-      buzzerWinner: null, buzzerLocked: false, answerVisible: false,
-      currentQuestion: null, guesses: {}, placements: {},
-      roundId: 0, awardedRound: -1, winnerName: null
-    };
-
-    function roomKey(code) { return `soundquiz_room_${code}`; }
+    // Synk
+    let hostRoom = null, hostPool = [];
+    let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, roundId:0, awardedRound:-1 };
 
     function pushHostState() {
       if (!hostRoom) return;
+      if (useFirebase && db) db.ref(`rooms/${hostRoom}`).set(hostState);
+      else if (localChannel) localChannel.postMessage({ type:'state', room:hostRoom, data:hostState });
+    }
+
+    function sendPlayerEvent(code, ev) {
       if (useFirebase && db) {
-        db.ref(`rooms/${hostRoom}`).set(hostState);
-      } else {
-        localStorage.setItem(roomKey(hostRoom), JSON.stringify(hostState));
-        if (localChannel) localChannel.postMessage({ type: 'state', room: hostRoom, data: hostState });
-      }
+        if (ev.type === 'join') db.ref(`rooms/${code}/players/${ev.player.id}`).set(ev.player);
+        else if (ev.type === 'buzz') db.ref(`rooms/${code}`).transaction(c => { if (c && !c.buzzerLocked) { c.buzzerLocked = true; c.buzzerWinner = {id:ev.id, name:ev.name}; } return c; });
+        else if (ev.type === 'guess') db.ref(`rooms/${code}/guesses/${ev.id}`).set({id:ev.id, name:ev.name, year:ev.year});
+        else if (ev.type === 'place') db.ref(`rooms/${code}/placements/${ev.id}`).set({id:ev.id, name:ev.name, slotIndex:ev.slotIndex});
+      } else if (localChannel) localChannel.postMessage({ type:'player_event', room:code, event:ev });
     }
 
-    function sendPlayerEvent(code, event) {
-      if (useFirebase && db) {
-        if (event.type === 'join') {
-          db.ref(`rooms/${code}/players/${event.player.id}`).set(event.player);
-        } else if (event.type === 'buzz') {
-          db.ref(`rooms/${code}`).transaction(curr => {
-            if (!curr) return curr;
-            if (!curr.buzzerLocked) {
-              curr.buzzerLocked = true;
-              curr.buzzerWinner = { id: event.id, name: event.name };
-            }
-            return curr;
-          });
-        } else if (event.type === 'guess') {
-          db.ref(`rooms/${code}/guesses/${event.id}`).set({ id: event.id, name: event.name, year: event.year });
-        } else if (event.type === 'place') {
-          db.ref(`rooms/${code}/placements/${event.id}`).set({ id: event.id, name: event.name, slotIndex: event.slotIndex });
-        }
-      } else {
-        if (localChannel) localChannel.postMessage({ type: 'player_event', room: code, event });
-        const raw = localStorage.getItem(roomKey(code));
-        if (raw) {
-          const st = JSON.parse(raw);
-          applyEvent(st, event);
-          localStorage.setItem(roomKey(code), JSON.stringify(st));
-        }
-      }
-    }
-
-    function applyEvent(st, ev) {
-      if (!st.players) st.players = {};
-      if (!st.guesses) st.guesses = {};
-      if (!st.placements) st.placements = {};
-      if (ev.type === 'join' && !st.players[ev.player.id]) {
-        st.players[ev.player.id] = ev.player;
-      } else if (ev.type === 'buzz' && !st.buzzerLocked) {
-        st.buzzerLocked = true;
-        st.buzzerWinner = { id: ev.id, name: ev.name };
-      } else if (ev.type === 'guess') {
-        st.guesses[ev.id] = { id: ev.id, name: ev.name, year: ev.year };
-      } else if (ev.type === 'place') {
-        st.placements[ev.id] = { id: ev.id, name: ev.name, slotIndex: ev.slotIndex };
-      }
-    }
-
-    /*************************************************************************
-     * 8. ADMIN / TV-VÄRD LOGIK
-     *************************************************************************/
-    let hostPool = [], timerInterval = null, timeLeft = 30;
-
+    // TV-Värd
     function openHostView() {
-      hideAllViews();
-      document.getElementById('view-host').classList.remove('hidden');
-      if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random() * 9000));
+      hideAll(); document.getElementById('view-host').classList.remove('hidden');
+      if (!hostRoom) hostRoom = String(Math.floor(1000 + Math.random()*9000));
       hostState.room = hostRoom;
-
       document.getElementById('host-room-code').textContent = hostRoom;
       document.getElementById('host-room-code-top').textContent = hostRoom;
-
-      const base = window.location.href.split('?')[0];
-      const url = `${base}?room=${hostRoom}`;
-      document.getElementById('host-join-url').textContent = url;
-      document.getElementById('host-qr-img').src =
-        `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}`;
-
+      const url = `${window.location.href.split('?')[0]}?room=${hostRoom}`;
+      document.getElementById('host-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}`;
       hostPool = [...questions];
-      pushHostState();
-      renderHostUI();
-
-      if (useFirebase && db) {
-        db.ref(`rooms/${hostRoom}`).on('value', snap => {
-          const val = snap.val();
-          if (val) { hostState = { ...hostState, ...val }; renderHostUI(); }
-        });
-      } else if (localChannel) {
-        localChannel.onmessage = (e) => {
-          if (e.data.room === hostRoom && e.data.type === 'player_event') {
-            applyEvent(hostState, e.data.event);
-            pushHostState();
-            renderHostUI();
-          }
-        };
-      }
+      pushHostState(); renderHostUI();
+      if (useFirebase && db) db.ref(`rooms/${hostRoom}`).on('value', s => { if (s.val()) { hostState = {...hostState, ...s.val()}; renderHostUI(); } });
     }
-
-    function closeHostRoom() {
-      stopMedia();
-      clearInterval(timerInterval);
-      if (useFirebase && db && hostRoom) db.ref(`rooms/${hostRoom}`).off();
-      hostRoom = null;
-      hostState = {
-        ...hostState, players: {}, buzzerWinner: null, buzzerLocked: false,
-        answerVisible: false, currentQuestion: null, guesses: {}, placements: {},
-        roundId: 0, winnerName: null
-      };
-      goHome();
-    }
-
-    function copyJoinUrl() {
-      const text = document.getElementById('host-join-url').textContent;
-      const ta = document.createElement('textarea');
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      document.execCommand('copy'); ta.remove();
-      toast('Anslutningslänk kopierad!', 'success');
-    }
-
-    function updateHostSettings() {
-      hostState.mode = document.getElementById('host-mode').value;
-      hostState.category = document.getElementById('host-category').value;
-      const pills = {
-        timeline: '🃏 Hitster-läge (10 kort)',
-        buzzer: '⚡ Buzzer-läge',
-        year: '📅 Årtalsgissning'
-      };
-      document.getElementById('host-mode-pill').textContent = pills[hostState.mode];
-      document.getElementById('host-reset-timeline-btn').classList.toggle('hidden', hostState.mode !== 'timeline');
-      pushHostState();
-      renderHostUI();
-    }
-
-    function resetAllTimelines() {
-      Object.values(hostState.players || {}).forEach(p => {
-        p.timeline = [randomStarterCard()];
-        p.score = 0;
-      });
-      hostState.winnerName = null;
-      hostState.placements = {};
-      toast('Nya startkort utdelade till alla lag!', 'success');
-      pushHostState();
-      renderHostUI();
-    }
+    function closeHostRoom() { stopMedia(); if (useFirebase && db && hostRoom) db.ref(`rooms/${hostRoom}`).off(); hostRoom = null; goHome(); }
+    function copyJoinUrl() { navigator.clipboard?.writeText(`${window.location.href.split('?')[0]}?room=${hostRoom}`); toast('Länk kopierad!'); }
+    function updateHostSettings() { hostState.mode = document.getElementById('host-mode').value; hostState.category = document.getElementById('host-category').value; pushHostState(); renderHostUI(); }
 
     function hostNextQuestion() {
       stopMedia();
       const cat = document.getElementById('host-category').value;
-      const onlyAudio = document.getElementById('host-only-audio').checked;
-      const allFiltered = questions.filter(q => (cat === 'Alla' || q.category === cat) && (!onlyAudio || hasMedia(q)));
-      if (!allFiltered.length) {
-        toast('Inga frågor matchar filtret.', 'warn');
-        return;
-      }
-      let avail = hostPool.filter(q => (cat === 'Alla' || q.category === cat) && (!onlyAudio || hasMedia(q)));
-      if (!avail.length) {
-        hostPool = [...questions];
-        avail = allFiltered;
-        toast('Blandar om frågebanken!', 'info');
-      }
-      const q = avail[Math.floor(Math.random() * avail.length)];
-      hostPool = hostPool.filter(item => item.id !== q.id);
-
-      hostState.currentQuestion = q;
-      hostState.buzzerWinner = null;
-      hostState.buzzerLocked = false;
-      hostState.answerVisible = false;
-      hostState.guesses = {};
-      hostState.placements = {};
-      hostState.roundId += 1;
-
+      const onlyA = document.getElementById('host-only-audio').checked;
+      let avail = hostPool.filter(q => (cat==='Alla'||q.category===cat) && (!onlyA||hasMedia(q)));
+      if (!avail.length) { hostPool = [...questions]; avail = hostPool.filter(q => (cat==='Alla'||q.category===cat) && (!onlyA||hasMedia(q))); }
+      if (!avail.length) { toast('Inga frågor matchar filtret!'); return; }
+      const q = avail[Math.floor(Math.random()*avail.length)];
+      hostPool = hostPool.filter(x => x.id !== q.id);
+      hostState.currentQuestion = q; hostState.buzzerWinner = null; hostState.buzzerLocked = false;
+      hostState.answerVisible = false; hostState.guesses = {}; hostState.placements = {}; hostState.roundId++;
       document.getElementById('host-q-badge').textContent = `Fråga #${hostState.roundId}`;
-      const catBadge = document.getElementById('host-cat-badge');
-      catBadge.textContent = q.category;
-      catBadge.classList.remove('hidden');
+      const cb = document.getElementById('host-cat-badge'); cb.textContent = q.category; cb.classList.remove('hidden');
       document.getElementById('host-answer-box').classList.add('hidden');
-
-      const missingBtn = document.getElementById('host-missing-audio-btn');
-      if (hasMedia(q)) {
-        missingBtn.classList.add('hidden');
-        document.getElementById('host-audio-status').textContent = q.synth
-          ? `Redo: inbyggt 8-bitars ljud (${q.category})`
-          : `Redo: tryck på skivan för att spela (${q.category})`;
-      } else {
-        missingBtn.classList.remove('hidden');
-        document.getElementById('host-audio-status').textContent = 'Ljud saknas för denna fråga.';
-      }
-
-      resetHostTimer(false);
-      pushHostState();
-      renderHostUI();
+      pushHostState(); renderHostUI();
+      playMedia(q, m => document.getElementById('host-audio-status').textContent = m);
     }
-
-    function toggleHostAudio() {
-      if (isPlaying) { stopMedia(); return; }
-      if (!hostState.currentQuestion) hostNextQuestion();
-      playMedia(hostState.currentQuestion, msg => {
-        document.getElementById('host-audio-status').textContent = msg;
-      });
-    }
-
-    function resetHostTimer(startNow = true) {
-      clearInterval(timerInterval);
-      timeLeft = 30;
-      document.getElementById('host-timer-display').textContent = `${timeLeft}s`;
-      if (!startNow) return;
-      timerInterval = setInterval(() => {
-        timeLeft--;
-        document.getElementById('host-timer-display').textContent = `${Math.max(0, timeLeft)}s`;
-        if (timeLeft <= 0) { clearInterval(timerInterval); toast('Tiden är ute!', 'warn'); }
-      }, 1000);
-    }
-
-    function hostJudgeBuzzer(isCorrect) {
+    function toggleHostAudio() { if (isPlaying) stopMedia(); else if (hostState.currentQuestion) playMedia(hostState.currentQuestion, m => document.getElementById('host-audio-status').textContent = m); else hostNextQuestion(); }
+    function hostJudgeBuzzer(ok) {
       if (!hostState.buzzerWinner) return;
-      const winId = hostState.buzzerWinner.id;
-      const winName = hostState.buzzerWinner.name;
-      if (isCorrect) {
-        changeScore(winId, 1);
-        toast(`+1 poäng till ${winName}!`, 'success');
-        hostState.buzzerLocked = true;
-        hostState.buzzerWinner = null;
-        if (!hostState.answerVisible) hostToggleAnswer();
-      } else {
-        toast(`Fel av ${winName} — låser upp Buzzer!`, 'warn');
-        hostState.buzzerLocked = false;
-        hostState.buzzerWinner = null;
-      }
-      pushHostState();
-      renderHostUI();
+      if (ok) { hostState.players[hostState.buzzerWinner.id].score = (hostState.players[hostState.buzzerWinner.id].score||0)+1; hostState.buzzerLocked = true; hostState.buzzerWinner = null; if (!hostState.answerVisible) hostToggleAnswer(); }
+      else { hostState.buzzerLocked = false; hostState.buzzerWinner = null; }
+      pushHostState(); renderHostUI();
     }
-
     function hostToggleAnswer() {
       if (!hostState.currentQuestion) return;
       hostState.answerVisible = !hostState.answerVisible;
-      const box = document.getElementById('host-answer-box');
+      const box = document.getElementById('host-answer-box'), q = hostState.currentQuestion;
       if (hostState.answerVisible) {
-        const q = hostState.currentQuestion;
         document.getElementById('host-ans-year').textContent = q.year;
         document.getElementById('host-ans-title').textContent = q.title;
-        document.getElementById('host-ans-cat').textContent = q.category;
         box.classList.remove('hidden');
-
-        // Rätta Årtalsgissning
-        if (hostState.mode === 'year' && hostState.awardedRound !== hostState.roundId) {
-          const guesses = Object.values(hostState.guesses || {});
-          if (guesses.length > 0) {
-            let minDiff = Infinity;
-            guesses.forEach(g => { const d = Math.abs(g.year - q.year); if (d < minDiff) minDiff = d; });
-            guesses.forEach(g => {
-              const d = Math.abs(g.year - q.year);
-              if (d === minDiff && hostState.players[g.id]) {
-                hostState.players[g.id].score = (hostState.players[g.id].score || 0) + (d === 0 ? 3 : 2);
-              }
-            });
-            hostState.awardedRound = hostState.roundId;
-            toast('Poäng utdelade för närmaste årtal!', 'success');
-          }
-        }
-
-        // Rätta Hitster-tidslinje
         if (hostState.mode === 'timeline' && hostState.awardedRound !== hostState.roundId) {
-          const placements = Object.values(hostState.placements || {});
-          let correctCount = 0;
-          placements.forEach(pl => {
-            const p = hostState.players[pl.id];
-            if (!p) return;
-            const tl = (Array.isArray(p.timeline) ? [...p.timeline] : []).sort((a, b) => a.year - b.year);
+          Object.values(hostState.placements||{}).forEach(pl => {
+            const p = hostState.players[pl.id]; if (!p) return;
+            const tl = (Array.isArray(p.timeline)?[...p.timeline]:[]).sort((a,b)=>a.year-b.year);
             const idx = Number(pl.slotIndex);
-            const minYear = idx > 0 && tl[idx - 1] ? tl[idx - 1].year : -Infinity;
-            const maxYear = idx < tl.length && tl[idx] ? tl[idx].year : Infinity;
-            const isRight = q.year >= minYear && q.year <= maxYear;
-            pl.result = isRight ? 'right' : 'wrong';
-            if (isRight) {
-              tl.push({ year: q.year, title: q.title });
-              tl.sort((a, b) => a.year - b.year);
-              p.timeline = tl;
-              correctCount++;
-              if (tl.length >= TARGET_CARDS && !hostState.winnerName) {
-                hostState.winnerName = p.name;
-                toast(`🏆 ${p.name} nådde ${TARGET_CARDS} kort och vann!`, 'success');
-              }
-            }
+            const minY = idx>0 && tl[idx-1] ? tl[idx-1].year : -Infinity;
+            const maxY = idx<tl.length && tl[idx] ? tl[idx].year : Infinity;
+            if (q.year >= minY && q.year <= maxY) { tl.push({year:q.year, title:q.title}); tl.sort((a,b)=>a.year-b.year); p.timeline = tl; }
           });
           hostState.awardedRound = hostState.roundId;
-          if (placements.length > 0) {
-            toast(`${correctCount} av ${placements.length} lag placerade kortet rätt!`, 'info');
-          }
         }
-      } else {
-        box.classList.add('hidden');
-      }
-      pushHostState();
-      renderHostUI();
+      } else box.classList.add('hidden');
+      pushHostState(); renderHostUI();
     }
-
-    function changeScore(id, delta) {
-      if (!hostState.players[id]) return;
-      hostState.players[id].score = (hostState.players[id].score || 0) + delta;
-      pushHostState();
-      renderHostScoreboard();
-    }
-
     function renderHostUI() {
-      const winBan = document.getElementById('host-winner-banner');
-      if (hostState.winnerName && hostState.mode === 'timeline') {
-        document.getElementById('host-winner-name').textContent = hostState.winnerName;
-        winBan.classList.remove('hidden');
-      } else { winBan.classList.add('hidden'); }
-
-      const buzzBox = document.getElementById('host-buzzer-alert');
-      if (hostState.buzzerWinner) {
-        document.getElementById('host-buzzer-name').textContent = hostState.buzzerWinner.name;
-        buzzBox.classList.remove('hidden');
-      } else { buzzBox.classList.add('hidden'); }
-
-      const gBox = document.getElementById('host-guesses-box');
-      const gTitle = document.getElementById('host-guesses-title');
-      const gList = document.getElementById('host-guesses-list');
-
-      if (hostState.mode === 'year') {
-        const guesses = Object.values(hostState.guesses || {});
-        gTitle.textContent = 'Inkomna årtalsgissningar';
-        document.getElementById('host-guess-count').textContent = guesses.length;
-        if (guesses.length > 0) {
-          gBox.classList.remove('hidden');
-          const ansYear = hostState.currentQuestion ? hostState.currentQuestion.year : null;
-          gList.innerHTML = guesses
-            .sort((a, b) => (ansYear ? Math.abs(a.year - ansYear) - Math.abs(b.year - ansYear) : 0))
-            .map(g => {
-              const diffText = (hostState.answerVisible && ansYear)
-                ? (g.year === ansYear ? `<span class="text-emerald-400 font-black ml-2">EXAKT (+3)!</span>` : `<span class="text-slate-400 ml-2">${Math.abs(g.year - ansYear)} år ifrån</span>`)
-                : '';
-              return `<div class="flex justify-between items-center bg-slate-800/80 px-3 py-2 rounded-xl">
-                <span class="font-bold text-white">${escapeHtml(g.name)}</span>
-                <span class="font-black text-amber-400">${hostState.answerVisible ? g.year : 'Skickat ✓'}${diffText}</span>
-              </div>`;
-            }).join('');
-        } else { gBox.classList.add('hidden'); }
-      } else if (hostState.mode === 'timeline') {
-        const placements = Object.values(hostState.placements || {});
-        gTitle.textContent = 'Inkomna tidslinje-placeringar';
-        document.getElementById('host-guess-count').textContent = placements.length;
-        if (placements.length > 0) {
-          gBox.classList.remove('hidden');
-          gList.innerHTML = placements.map(pl => {
-            const status = !hostState.answerVisible
-              ? `<span class="text-amber-400 font-bold">Placerat ✓</span>`
-              : pl.result === 'right'
-                ? `<span class="text-emerald-400 font-black">✔ Rätt (+1 kort)</span>`
-                : `<span class="text-red-400 font-black">✖ Fel</span>`;
-            return `<div class="flex justify-between items-center bg-slate-800/80 px-3 py-2 rounded-xl">
-              <span class="font-bold text-white">${escapeHtml(pl.name)}</span>
-              ${status}
-            </div>`;
-          }).join('');
-        } else { gBox.classList.add('hidden'); }
-      } else {
-        gBox.classList.add('hidden');
-      }
-
-      renderHostScoreboard();
+      const ba = document.getElementById('host-buzzer-alert');
+      if (hostState.buzzerWinner) { document.getElementById('host-buzzer-name').textContent = hostState.buzzerWinner.name; ba.classList.remove('hidden'); } else ba.classList.add('hidden');
+      const list = Object.values(hostState.players||{}).sort((a,b) => hostState.mode==='timeline' ? ((b.timeline||[]).length-(a.timeline||[]).length) : ((b.score||0)-(a.score||0)));
+      document.getElementById('host-scoreboard').innerHTML = list.length ? list.map(p =>
+        `<div class="flex justify-between bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span>${escapeHtml(p.name)}</span><span class="text-amber-400">${hostState.mode==='timeline' ? `${(p.timeline||[]).length}/${TARGET_CARDS} kort` : (p.score||0)}</span></div>`
+      ).join('') : `<p class="text-xs text-slate-500">Väntar på spelare...</p>`;
     }
 
-    function renderHostScoreboard() {
-      const sb = document.getElementById('host-scoreboard');
-      const isTimeline = hostState.mode === 'timeline';
-      const list = Object.values(hostState.players || {}).sort((a, b) => {
-        if (isTimeline) {
-          const al = Array.isArray(a.timeline) ? a.timeline.length : 0;
-          const bl = Array.isArray(b.timeline) ? b.timeline.length : 0;
-          return bl - al;
-        }
-        return (b.score || 0) - (a.score || 0);
-      });
-      document.getElementById('host-player-count').textContent = `${list.length} lag`;
-      if (!list.length) {
-        sb.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">Väntar på att spelare ska ansluta...</p>`;
-        return;
-      }
-      const medals = ['🥇', '🥈', '🥉'];
-      sb.innerHTML = list.map((p, i) => {
-        const count = Array.isArray(p.timeline) ? p.timeline.length : 0;
-        const rightSide = isTimeline
-          ? `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 font-black text-xs tabular-nums">${count} / ${TARGET_CARDS} kort</span>`
-          : `<div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="changeScore('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-red-500/30 text-red-300 font-black text-sm">−</button>
-              <span class="w-7 text-center font-black text-amber-400 tabular-nums">${p.score || 0}</span>
-              <button onclick="changeScore('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-emerald-500/30 text-emerald-300 font-black text-sm">+</button>
-            </div>`;
-        return `
-          <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-sm font-black w-6 text-center">${medals[i] || (i + 1)}</span>
-              <span class="text-sm font-bold text-white truncate">${escapeHtml(p.name)}</span>
-            </div>
-            ${rightSide}
-          </div>`;
-      }).join('');
-    }
-
-    /*************************************************************************
-     * 9. SPELARVY (MOBIL)
-     *************************************************************************/
-    const playerId = 'p_' + Math.random().toString(36).slice(2, 9);
-    let playerName = '', playerRoom = '', seenRoundId = -1;
-
-    function openPlayerView(prefill = '') {
-      hideAllViews();
-      document.getElementById('view-player').classList.remove('hidden');
-      if (prefill) document.getElementById('player-room-input').value = prefill;
-    }
-
-    function syncYearInputs(val) {
-      const clamped = Math.max(1950, Math.min(2026, Number(val) || 1995));
-      document.getElementById('p-year-value').textContent = clamped;
-      document.getElementById('p-year-slider').value = clamped;
-      document.getElementById('p-year-number').value = clamped;
-    }
-
+    // Spelare
+    const playerId = 'p_' + Math.random().toString(36).slice(2,9);
+    let playerName = '', playerRoom = '';
+    function openPlayerView(prefill='') { hideAll(); document.getElementById('view-player').classList.remove('hidden'); if (prefill) document.getElementById('player-room-input').value = prefill; }
     function joinRoom() {
-      const code = document.getElementById('player-room-input').value.trim();
-      const name = document.getElementById('player-name-input').value.trim();
-      if (code.length !== 4 || !name) { toast('Ange en 4-siffrig rumskod och ett lagnamn!', 'warn'); return; }
-      playerRoom = code; playerName = name;
-
+      const c = document.getElementById('player-room-input').value.trim(), n = document.getElementById('player-name-input').value.trim();
+      if (c.length!==4 || !n) { toast('Ange 4-siffrig kod och namn!'); return; }
+      playerRoom = c; playerName = n;
       document.getElementById('player-join-card').classList.add('hidden');
       document.getElementById('player-game-card').classList.remove('hidden');
-      document.getElementById('p-room-label').textContent = code;
-      document.getElementById('p-name-label').textContent = name;
-
-      sendPlayerEvent(code, {
-        type: 'join',
-        player: { id: playerId, name, score: 0, timeline: [randomStarterCard()] }
-      });
-
-      if (useFirebase && db) {
-        db.ref(`rooms/${code}`).on('value', snap => { const st = snap.val(); if (st) renderPlayerUI(st); });
-      } else {
-        const raw = localStorage.getItem(roomKey(code));
-        if (raw) renderPlayerUI(JSON.parse(raw));
-        if (localChannel) {
-          localChannel.onmessage = (e) => { if (e.data.type === 'state' && e.data.room === code) renderPlayerUI(e.data.data); };
-        }
-      }
+      document.getElementById('p-room-label').textContent = c;
+      document.getElementById('p-name-label').textContent = n;
+      sendPlayerEvent(c, { type:'join', player:{ id:playerId, name:n, score:0, timeline:[randomStarterCard()] } });
+      if (useFirebase && db) db.ref(`rooms/${c}`).on('value', s => { if (s.val()) renderPlayerUI(s.val()); });
     }
-
     function renderPlayerUI(st) {
-      const me = (st.players && st.players[playerId]) ? st.players[playerId] : null;
-      const myTimeline = (me && Array.isArray(me.timeline) ? [...me.timeline] : []).sort((a, b) => a.year - b.year);
-
-      const tlUI = document.getElementById('p-timeline-ui');
-      const buzzUI = document.getElementById('p-buzzer-ui');
-      const yearUI = document.getElementById('p-year-ui');
-
+      const me = (st.players && st.players[playerId]) || { score:0, timeline:[] };
+      const tl = (me.timeline||[]).sort((a,b)=>a.year-b.year);
+      const tlUI = document.getElementById('p-timeline-ui'), bUI = document.getElementById('p-buzzer-ui'), yUI = document.getElementById('p-year-ui');
       if (st.mode === 'timeline') {
-        tlUI.classList.remove('hidden'); buzzUI.classList.add('hidden'); yearUI.classList.add('hidden');
-        document.getElementById('p-score-title').textContent = 'Kort';
-        document.getElementById('p-score-label').textContent = `${myTimeline.length}/${TARGET_CARDS}`;
-        document.getElementById('p-status-text').textContent = st.currentQuestion
-          ? `Var hör ljudet hemma? (${st.currentQuestion.category})`
-          : 'Väntar på att värden startar nästa fråga...';
-        renderPlayerTimelineSlots(st, myTimeline);
+        tlUI.classList.remove('hidden'); bUI.classList.add('hidden'); yUI.classList.add('hidden');
+        document.getElementById('p-score-label').textContent = `${tl.length}/${TARGET_CARDS}`;
+        const canPlace = st.currentQuestion && !st.answerVisible && !(st.placements && st.placements[playerId]);
+        let h = '';
+        for (let i=0; i<=tl.length; i++) {
+          if (canPlace) h += `<button onclick="sendPlayerEvent('${playerRoom}',{type:'place',id:'${playerId}',name:'${escapeHtml(playerName)}',slotIndex:${i}})" class="w-full py-2 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 text-amber-300 text-xs font-black">Placera här</button>`;
+          if (i < tl.length) h += `<div class="flex gap-2 items-center bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span class="bg-amber-500 text-slate-950 px-2 py-0.5 rounded font-black">${tl[i].year}</span><span class="truncate">${escapeHtml(tl[i].title)}</span></div>`;
+        }
+        tlUI.innerHTML = h;
       } else if (st.mode === 'year') {
-        tlUI.classList.add('hidden'); buzzUI.classList.add('hidden'); yearUI.classList.remove('hidden');
-        document.getElementById('p-score-title').textContent = 'Poäng';
-        document.getElementById('p-score-label').textContent = me ? (me.score || 0) : 0;
-        document.getElementById('p-status-text').textContent = st.currentQuestion ? `Gissa årtal (${st.currentQuestion.category})` : 'Väntar på nästa fråga...';
+        tlUI.classList.add('hidden'); bUI.classList.add('hidden'); yUI.classList.remove('hidden');
+        document.getElementById('p-score-label').textContent = me.score || 0;
       } else {
-        tlUI.classList.add('hidden'); buzzUI.classList.remove('hidden'); yearUI.classList.add('hidden');
-        document.getElementById('p-score-title').textContent = 'Poäng';
-        document.getElementById('p-score-label').textContent = me ? (me.score || 0) : 0;
-        document.getElementById('p-status-text').textContent = st.currentQuestion ? `Lyssna noga! (${st.currentQuestion.category})` : 'Väntar på nästa fråga...';
+        tlUI.classList.add('hidden'); bUI.classList.remove('hidden'); yUI.classList.add('hidden');
+        document.getElementById('p-score-label').textContent = me.score || 0;
+        const btn = document.getElementById('p-buzz-btn');
+        btn.disabled = Boolean(st.buzzerLocked);
+        document.getElementById('p-buzzer-feedback').textContent = st.buzzerWinner ? (st.buzzerWinner.id===playerId ? 'DU VAR FÖRST!' : `${st.buzzerWinner.name} buzzade först!`) : 'Redo!';
       }
-
-      if (st.roundId !== seenRoundId) {
-        seenRoundId = st.roundId;
-        document.getElementById('p-year-submit').disabled = false;
-        document.getElementById('p-year-feedback').textContent = '';
-      }
-
-      // Buzzer
-      const btn = document.getElementById('p-buzz-btn');
-      const fb = document.getElementById('p-buzzer-feedback');
-      if (st.buzzerLocked && st.buzzerWinner) {
-        btn.disabled = true;
-        if (st.buzzerWinner.id === playerId) { fb.textContent = '🎉 DU VAR FÖRST!'; fb.className = 'text-sm font-black mt-6 text-emerald-400'; }
-        else { fb.textContent = `🔒 ${st.buzzerWinner.name} buzzade först!`; fb.className = 'text-sm font-bold mt-6 text-slate-400'; }
-      } else {
-        btn.disabled = false;
-        fb.textContent = 'Redo — tryck när du vet!'; fb.className = 'text-sm font-bold mt-6 text-amber-300';
-      }
-
-      // Svar
       const ans = document.getElementById('p-answer-reveal');
-      if (st.answerVisible && st.currentQuestion) {
-        document.getElementById('p-ans-year').textContent = st.currentQuestion.year;
-        document.getElementById('p-ans-title').textContent = st.currentQuestion.title;
-        let resText = '';
-        if (st.mode === 'year' && st.guesses && st.guesses[playerId]) {
-          const myG = st.guesses[playerId];
-          resText = `Din gissning: ${myG.year} (${Math.abs(myG.year - st.currentQuestion.year)} år ifrån)`;
-        } else if (st.mode === 'timeline' && st.placements && st.placements[playerId]) {
-          resText = st.placements[playerId].result === 'right'
-            ? '🎉 Rätt placering! Kortet lades till.'
-            : '✖ Fel placering den här gången.';
-        }
-        document.getElementById('p-ans-result').textContent = resText;
-        ans.classList.remove('hidden');
-      } else { ans.classList.add('hidden'); }
+      if (st.answerVisible && st.currentQuestion) { document.getElementById('p-ans-year').textContent = st.currentQuestion.year; document.getElementById('p-ans-title').textContent = st.currentQuestion.title; ans.classList.remove('hidden'); }
+      else ans.classList.add('hidden');
     }
+    function playerBuzz() { sendPlayerEvent(playerRoom, {type:'buzz', id:playerId, name:playerName}); }
+    function playerSubmitYear() { sendPlayerEvent(playerRoom, {type:'guess', id:playerId, name:playerName, year:Number(document.getElementById('p-year-slider').value)}); toast('Gissning skickad!'); }
 
-    function renderPlayerTimelineSlots(st, timeline) {
-      const container = document.getElementById('p-timeline-slots');
-      const fb = document.getElementById('p-timeline-feedback');
-      const myPlacement = st.placements && st.placements[playerId];
-      const canPlace = Boolean(st.currentQuestion) && !st.answerVisible && !myPlacement;
-
-      let html = '';
-      for (let i = 0; i <= timeline.length; i++) {
-        if (canPlace) {
-          let label = 'Placera här';
-          if (i === 0 && timeline.length > 0) label = `⬆ Före ${timeline[0].year}`;
-          else if (i === timeline.length && timeline.length > 0) label = `⬇ Efter ${timeline[timeline.length - 1].year}`;
-          else if (i > 0 && i < timeline.length) label = `Mellan ${timeline[i - 1].year} och ${timeline[i].year}`;
-          html += `<button onclick="playerPlaceCard(${i})" class="w-full py-2.5 px-3 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-xs font-black transition active:scale-95">
-            ${label}
-          </button>`;
-        } else if (myPlacement && Number(myPlacement.slotIndex) === i && !st.answerVisible) {
-          html += `<div class="w-full py-2.5 px-3 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-xs font-black text-center">
-            ✔ Ditt kort är placerat här
-          </div>`;
-        }
-
-        if (i < timeline.length) {
-          const card = timeline[i];
-          html += `<div class="flex items-center gap-3 bg-slate-900/90 border border-slate-700/90 rounded-2xl px-3.5 py-2.5">
-            <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-black text-sm tabular-nums shrink-0">${card.year}</span>
-            <span class="text-xs font-bold text-white truncate">${escapeHtml(card.title)}</span>
-          </div>`;
-        }
-      }
-      container.innerHTML = html;
-
-      if (myPlacement && !st.answerVisible) {
-        fb.textContent = 'Svar skickat! Väntar på rättning...';
-      } else {
-        fb.textContent = '';
-      }
-    }
-
-    function playerPlaceCard(slotIndex) {
-      if (navigator.vibrate) navigator.vibrate(40);
-      sendPlayerEvent(playerRoom, { type: 'place', id: playerId, name: playerName, slotIndex });
-    }
-
-    function playerBuzz() {
-      if (navigator.vibrate) navigator.vibrate(60);
-      sendPlayerEvent(playerRoom, { type: 'buzz', id: playerId, name: playerName });
-    }
-
-    function playerSubmitYear() {
-      const year = Number(document.getElementById('p-year-slider').value);
-      sendPlayerEvent(playerRoom, { type: 'guess', id: playerId, name: playerName, year });
-      document.getElementById('p-year-submit').disabled = true;
-      document.getElementById('p-year-feedback').textContent = `Gissning ${year} skickad! ✓`;
-    }
-
-    /*************************************************************************
-     * 10. SNABBSPEL (LOKALT)
-     *************************************************************************/
-    let localTeams = [], localTurn = 0, localPool = [], localQ = null;
-    function openLocalView() { hideAllViews(); document.getElementById('view-local').classList.remove('hidden'); }
-    function addLocalTeamInput() {
-      const wrap = document.getElementById('local-teams-inputs');
-      const count = wrap.querySelectorAll('input').length;
-      if (count >= 6) return;
-      const inp = document.createElement('input');
-      inp.type = 'text'; inp.value = `Lag ${count + 1}`;
-      inp.className = 'local-team-name w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm font-bold';
-      wrap.appendChild(inp);
-    }
-    function startLocalGame() {
-      const inputs = [...document.querySelectorAll('.local-team-name')];
-      localTeams = inputs.map(i => ({ name: i.value.trim() || 'Lag', score: 0 }));
-      localTurn = 0; localPool = [...questions];
-      document.getElementById('local-setup-card').classList.add('hidden');
-      document.getElementById('local-game-card').classList.remove('hidden');
-      renderLocalScoreboard();
-      localNextQuestion();
-    }
-    function renderLocalScoreboard() {
-      document.getElementById('local-scoreboard').innerHTML = localTeams.map((t, i) => `
-        <div class="px-3 py-1.5 rounded-xl border text-xs font-bold ${i === localTurn ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-900 border-slate-700 text-slate-300'}">
-          ${escapeHtml(t.name)}: <span class="text-white font-black">${t.score}</span>
-        </div>`).join('');
-      document.getElementById('local-turn-label').textContent = `Tur: ${localTeams[localTurn].name}`;
-    }
+    // Snabbspel
+    let localPool = [], localQ = null;
+    function openLocalView() { hideAll(); document.getElementById('view-local').classList.remove('hidden'); }
+    function startLocalGame() { localPool = [...questions]; document.getElementById('local-setup-card').classList.add('hidden'); document.getElementById('local-game-card').classList.remove('hidden'); localNextQuestion(); }
     function localNextQuestion() {
       stopMedia();
       const cat = document.getElementById('local-category').value;
-      const onlyAudio = document.getElementById('local-only-audio').checked;
-      let avail = localPool.filter(q => (cat === 'Alla' || q.category === cat) && (!onlyAudio || hasMedia(q)));
-      if (!avail.length) {
-        localPool = [...questions];
-        avail = localPool.filter(q => (cat === 'Alla' || q.category === cat) && (!onlyAudio || hasMedia(q)));
-      }
-      if (!avail.length) { toast('Inga frågor med ljud i vald kategori!', 'warn'); return; }
-      localQ = avail[Math.floor(Math.random() * avail.length)];
+      let avail = localPool.filter(q => (cat==='Alla'||q.category===cat) && hasMedia(q));
+      if (!avail.length) { localPool = [...questions]; avail = localPool.filter(q => (cat==='Alla'||q.category===cat) && hasMedia(q)); }
+      localQ = avail[Math.floor(Math.random()*avail.length)];
       localPool = localPool.filter(x => x.id !== localQ.id);
       document.getElementById('local-answer-box').classList.add('hidden');
-      document.getElementById('local-audio-status').textContent = localQ.synth
-        ? `Redo: inbyggt 8-bitars ljud (${localQ.category})`
-        : hasMedia(localQ) ? `Redo (${localQ.category}) — tryck för att spela` : 'Ljud saknas — lägg till i Frågebank';
+      playMedia(localQ, m => document.getElementById('local-audio-status').textContent = m);
     }
-    function toggleLocalAudio() {
-      if (isPlaying) stopMedia();
-      else playMedia(localQ, msg => document.getElementById('local-audio-status').textContent = msg);
-    }
-    function localRevealAnswer() {
-      if (!localQ) return;
-      document.getElementById('local-ans-year').textContent = localQ.year;
-      document.getElementById('local-ans-title').textContent = localQ.title;
-      document.getElementById('local-ans-cat').textContent = localQ.category;
-      document.getElementById('local-answer-box').classList.remove('hidden');
-    }
-    function localAwardPoint() { localTeams[localTurn].score += 1; localNextTurn(); localNextQuestion(); }
-    function localNextTurn() { localTurn = (localTurn + 1) % localTeams.length; renderLocalScoreboard(); }
+    function toggleLocalAudio() { if (isPlaying) stopMedia(); else if (localQ) playMedia(localQ, m => document.getElementById('local-audio-status').textContent = m); }
+    function localRevealAnswer() { if (!localQ) return; document.getElementById('local-ans-year').textContent = localQ.year; document.getElementById('local-ans-title').textContent = localQ.title; document.getElementById('local-answer-box').classList.remove('hidden'); }
 
-    /*************************************************************************
-     * 11. FRÅGEBANK / ADMIN-REDIGERARE
-     *************************************************************************/
-    function openQuestionModal() { document.getElementById('question-modal').classList.remove('hidden'); renderQuestionList(); }
-    function closeQuestionModal() {
-      document.getElementById('question-modal').classList.add('hidden');
-      document.getElementById('nq-edit-index').value = '-1';
-      document.getElementById('nq-submit-btn').textContent = '+ Lägg till';
-    }
-    function renderQuestionList() {
+    // Frågebank
+    function openQuestionModal() {
+      document.getElementById('question-modal').classList.remove('hidden');
       document.getElementById('modal-q-count').textContent = questions.length;
-      document.getElementById('modal-q-list').innerHTML = questions.map((q, idx) => {
-        const ytSearch = `https://www.youtube.com/results?search_query=${encodeURIComponent(q.title)}`;
-        const badge = q.synth
-          ? `<span class="text-[11px] font-bold text-purple-300">👾 8-bitars</span>`
-          : hasMedia(q)
-            ? `<span class="text-[11px] font-bold text-emerald-400">✓ Ljud</span>`
-            : `<span class="text-[11px] font-bold text-red-400">Saknas</span>`;
-        return `
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 text-xs">
-            <div class="min-w-0 flex-1">
-              <span class="font-black text-amber-400 mr-1.5">${q.year}</span>
-              <span class="font-bold text-white">${escapeHtml(q.title)}</span>
-              <span class="ml-2 px-1.5 py-0.5 rounded bg-slate-800 text-purple-300 font-semibold">${escapeHtml(q.category)}</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              ${badge}
-              <a href="${ytSearch}" target="_blank" rel="noopener" title="Sök på YouTube" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">🔍</a>
-              <button onclick="editQuestion(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/30 text-amber-300 font-bold">✎</button>
-              <button onclick="deleteQuestion(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-500/30 text-red-300 font-bold">✕</button>
-            </div>
-          </div>`;
-      }).join('');
-    }
-    function editQuestion(idx) {
-      const q = questions[idx];
-      if (!q) return;
-      document.getElementById('nq-edit-index').value = idx;
-      document.getElementById('nq-title').value = q.title;
-      document.getElementById('nq-year').value = q.year;
-      document.getElementById('nq-cat').value = q.category;
-      document.getElementById('nq-media').value = q.audio || q.videoId || '';
-      document.getElementById('nq-start').value = q.start || 0;
-      document.getElementById('nq-end').value = q.end || 12;
-      document.getElementById('nq-submit-btn').textContent = 'Spara';
-    }
-    function saveQuestionForm(e) {
-      e.preventDefault();
-      const idx = Number(document.getElementById('nq-edit-index').value);
-      const title = document.getElementById('nq-title').value.trim();
-      const year = Number(document.getElementById('nq-year').value);
-      const category = document.getElementById('nq-cat').value;
-      const media = document.getElementById('nq-media').value.trim();
-      const start = Number(document.getElementById('nq-start').value) || 0;
-      const end = Number(document.getElementById('nq-end').value) || 12;
-      const isMp3 = media.startsWith('http') || media.endsWith('.mp3');
-      const prevSynth = idx >= 0 ? (questions[idx].synth || '') : '';
-      const obj = {
-        id: idx >= 0 ? questions[idx].id : Date.now(),
-        title, year, category,
-        videoId: isMp3 ? '' : media,
-        audio: isMp3 ? media : '',
-        synth: media ? '' : prevSynth,
-        start, end
-      };
-      if (idx >= 0) { questions[idx] = obj; toast('Fråga uppdaterad!', 'success'); }
-      else { questions.unshift(obj); toast('Ny fråga tillagd!', 'success'); }
-      document.getElementById('nq-edit-index').value = '-1';
-      document.getElementById('nq-submit-btn').textContent = '+ Lägg till';
-      e.target.reset();
-      saveQuestions();
-      renderQuestionList();
-    }
-    function deleteQuestion(idx) { questions.splice(idx, 1); saveQuestions(); renderQuestionList(); }
-    function exportQuestionsJSON() {
-      const blob = new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'questions.json'; a.click();
-      URL.revokeObjectURL(url);
-      toast('questions.json exporterad!', 'success');
-    }
-    function importQuestionsJSON(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (!Array.isArray(parsed)) throw new Error();
-          questions = parsed; saveQuestions(); renderQuestionList();
-          toast(`Importerade ${questions.length} frågor!`, 'success');
-        } catch { toast('Ogiltig JSON-fil.', 'error'); }
-      };
-      reader.readAsText(file);
+      document.getElementById('modal-q-list').innerHTML = questions.map(q =>
+        `<div class="flex justify-between bg-slate-900 px-3 py-2 rounded-lg"><span><strong class="text-amber-400 mr-1">${q.year}</strong>${escapeHtml(q.title)}</span><span class="text-emerald-400 font-bold">${q.deezerQuery ? 'Deezer' : q.synth ? '8-bit' : 'Saknas'}</span></div>`
+      ).join('');
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      saveQuestions();
-      const room = new URLSearchParams(window.location.search).get('room');
-      if (room) openPlayerView(room);
+      const r = new URLSearchParams(window.location.search).get('room');
+      if (r) openPlayerView(r);
     });
   </script>
 </body>
