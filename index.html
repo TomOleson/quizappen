@@ -202,6 +202,12 @@
           <p id="p-bonus-sent" class="hidden text-[11px] font-bold text-emerald-400"></p>
         </div>
 
+        <!-- TYDLIG RÄTT / FEL BANNER -->
+        <div id="p-result-banner" class="hidden p-4 rounded-2xl text-center font-black space-y-1">
+          <div id="p-result-title" class="text-3xl tracking-wide"></div>
+          <div id="p-result-sub" class="text-xs font-bold opacity-90"></div>
+        </div>
+
         <div id="p-answer-reveal" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
           <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1">Rätt svar på spelad fråga</div>
           <div id="p-ans-year" class="text-3xl font-black text-amber-400"></div>
@@ -682,13 +688,57 @@
       }
 
       const ans = document.getElementById('p-answer-reveal');
+      const resBanner = document.getElementById('p-result-banner');
+      const resTitle = document.getElementById('p-result-title');
+      const resSub = document.getElementById('p-result-sub');
       const needsStarter = st.mode === 'timeline' && !tl.length;
+
       if (st.answerVisible && st.currentQuestion && !needsStarter) {
-        document.getElementById('p-ans-year').textContent = st.currentQuestion.year;
+        const qYear = Number(st.currentQuestion.year);
+        document.getElementById('p-ans-year').textContent = qYear;
         document.getElementById('p-ans-title').textContent = st.currentQuestion.title;
         ans.classList.remove('hidden');
+
+        // Visa tydlig RÄTT! / FEL! banner beroende på spelläge
+        let isCorrect = null;
+        let subText = '';
+
+        if (st.mode === 'timeline') {
+          const myPlacement = st.placements && st.placements[playerId];
+          if (myPlacement) {
+            const hasCard = tl.some(c => c.year === qYear && c.title === st.currentQuestion.title);
+            isCorrect = hasCard;
+            subText = hasCard ? 'Kortet lades till i din tidslinje!' : 'Fel plats på tidslinjen den här gången.';
+          }
+        } else if (st.mode === 'year') {
+          const myGuess = st.guesses && st.guesses[playerId];
+          if (myGuess) {
+            const myDiff = Math.abs(Number(myGuess.year) - qYear);
+            const allDiffs = Object.values(st.guesses || {}).map(g => Math.abs(Number(g.year) - qYear));
+            const bestDiff = Math.min(...allDiffs);
+            isCorrect = (myDiff === bestDiff);
+            if (myDiff === 0) subText = `Exakt rätt år (${myGuess.year})! +2 poäng!`;
+            else if (isCorrect) subText = `Närmast! Du gissade ${myGuess.year} (${myDiff} år ifrån). +1 poäng!`;
+            else subText = `Du gissade ${myGuess.year} (${myDiff} år ifrån).`;
+          }
+        }
+
+        if (isCorrect === true) {
+          resBanner.className = 'p-4 rounded-2xl text-center font-black space-y-1 bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300';
+          resTitle.textContent = '🎉 RÄTT!';
+          resSub.textContent = subText;
+          resBanner.classList.remove('hidden');
+        } else if (isCorrect === false) {
+          resBanner.className = 'p-4 rounded-2xl text-center font-black space-y-1 bg-red-500/20 border-2 border-red-400 text-red-300';
+          resTitle.textContent = '❌ FEL!';
+          resSub.textContent = subText;
+          resBanner.classList.remove('hidden');
+        } else {
+          resBanner.classList.add('hidden');
+        }
       } else {
         ans.classList.add('hidden');
+        resBanner.classList.add('hidden');
       }
     }
     function playerBuzz() { sendPlayerEvent(playerRoom, {type:'buzz', id:playerId, name:playerName}); }
