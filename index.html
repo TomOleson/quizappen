@@ -178,6 +178,7 @@
           <button id="p-year-submit" onclick="playerSubmitYear()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black">Skicka gissning</button>
         </div>
         <div id="p-answer-reveal" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1">Rätt svar på spelad fråga</div>
           <div id="p-ans-year" class="text-3xl font-black text-amber-400"></div>
           <div id="p-ans-title" class="text-sm font-bold"></div>
         </div>
@@ -375,6 +376,7 @@
     function sendPlayerEvent(code, ev) {
       if (useFirebase && db) {
         if (ev.type === 'join') db.ref(`rooms/${code}/players/${ev.player.id}`).set(ev.player);
+        else if (ev.type === 'set_timeline') db.ref(`rooms/${code}/players/${ev.id}/timeline`).set(ev.timeline);
         else if (ev.type === 'buzz') db.ref(`rooms/${code}`).transaction(c => { if (c && !c.buzzerLocked) { c.buzzerLocked = true; c.buzzerWinner = {id:ev.id, name:ev.name}; } return c; });
         else if (ev.type === 'guess') db.ref(`rooms/${code}/guesses/${ev.id}`).set({id:ev.id, name:ev.name, year:ev.year});
         else if (ev.type === 'place') db.ref(`rooms/${code}/placements/${ev.id}`).set({id:ev.id, name:ev.name, slotIndex:ev.slotIndex});
@@ -464,8 +466,13 @@
       document.getElementById('player-game-card').classList.remove('hidden');
       document.getElementById('p-room-label').textContent = c;
       document.getElementById('p-name-label').textContent = n;
-      sendPlayerEvent(c, { type:'join', player:{ id:playerId, name:n, score:0, timeline:[randomStarterCard()] } });
+      sendPlayerEvent(c, { type:'join', player:{ id:playerId, name:n, score:0, timeline:[] } });
       if (useFirebase && db) db.ref(`rooms/${c}`).on('value', s => { if (s.val()) renderPlayerUI(s.val()); });
+    }
+    function drawStarterCard() {
+      const card = randomStarterCard();
+      sendPlayerEvent(playerRoom, { type:'set_timeline', id:playerId, timeline:[card] });
+      toast(`Ditt referenskort: ${card.year}!`);
     }
     function renderPlayerUI(st) {
       const me = (st.players && st.players[playerId]) || { score:0, timeline:[] };
@@ -476,29 +483,41 @@
       if (st.mode === 'timeline') {
         tlUI.classList.remove('hidden'); bUI.classList.add('hidden'); yUI.classList.add('hidden');
         document.getElementById('p-score-label').textContent = `${tl.length}/${TARGET_CARDS}`;
-        const myPlacement = st.placements && st.placements[playerId];
-        const canPlace = Boolean(st.currentQuestion) && !st.answerVisible && !myPlacement;
-        statusEl.textContent = st.answerVisible
-          ? 'Rätt svar visas nedan!'
-          : myPlacement
-            ? 'Svar skickat! Väntar på rättning...'
-            : st.currentQuestion
-              ? `🎵 Fråga #${st.roundId}: Lyssna & placera ditt kort!`
-              : 'Väntar på att värden startar nästa fråga...';
-        let h = '';
-        for (let i=0; i<=tl.length; i++) {
-          if (canPlace) {
-            let label = 'Placera här';
-            if (i === 0 && tl.length > 0) label = `⬆ Före ${tl[0].year}`;
-            else if (i === tl.length && tl.length > 0) label = `⬇ Efter ${tl[tl.length - 1].year}`;
-            else if (i > 0 && i < tl.length) label = `Mellan ${tl[i - 1].year} och ${tl[i].year}`;
-            h += `<button onclick="sendPlayerEvent('${playerRoom}',{type:'place',id:'${playerId}',name:'${escapeHtml(playerName)}',slotIndex:${i}})" class="w-full py-2.5 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-xs font-black">${label}</button>`;
-          } else if (myPlacement && Number(myPlacement.slotIndex) === i && !st.answerVisible) {
-            h += `<div class="w-full py-2 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-xs font-black text-center">✔ Ditt kort är placerat här</div>`;
+
+        if (!tl.length) {
+          statusEl.textContent = 'Börja med att slumpa fram ditt startkort!';
+          tlUI.innerHTML = `<div class="p-4 rounded-2xl bg-slate-900 border border-slate-700 text-center space-y-3">
+            <p class="text-xs text-slate-300">Du behöver ett <strong>referenskort / referensår</strong> att utgå från på din tidslinje.</p>
+            <button onclick="drawStarterCard()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">🎲 Slumpa referenskort</button>
+          </div>`;
+        } else {
+          const myPlacement = st.placements && st.placements[playerId];
+          const canPlace = Boolean(st.currentQuestion) && !st.answerVisible && !myPlacement;
+          statusEl.textContent = st.answerVisible
+            ? 'Rätt svar visas nedan!'
+            : myPlacement
+              ? 'Svar skickat! Väntar på rättning...'
+              : st.currentQuestion
+                ? `🎵 Fråga #${st.roundId}: Lyssna & placera ditt kort!`
+                : 'Väntar på att värden startar nästa fråga...';
+          let h = `<div class="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1 mb-1">
+            <span>Dina kort / Referensår</span>
+            <span>Äldst ↑ ↓ Nyast</span>
+          </div>`;
+          for (let i=0; i<=tl.length; i++) {
+            if (canPlace) {
+              let label = 'Placera här';
+              if (i === 0 && tl.length > 0) label = `⬆ Före ${tl[0].year}`;
+              else if (i === tl.length && tl.length > 0) label = `⬇ Efter ${tl[tl.length - 1].year}`;
+              else if (i > 0 && i < tl.length) label = `Mellan ${tl[i - 1].year} och ${tl[i].year}`;
+              h += `<button onclick="sendPlayerEvent('${playerRoom}',{type:'place',id:'${playerId}',name:'${escapeHtml(playerName)}',slotIndex:${i}})" class="w-full py-2.5 rounded-xl border border-dashed border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-xs font-black">${label}</button>`;
+            } else if (myPlacement && Number(myPlacement.slotIndex) === i && !st.answerVisible) {
+              h += `<div class="w-full py-2 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-xs font-black text-center">✔ Ditt kort är placerat här</div>`;
+            }
+            if (i < tl.length) h += `<div class="flex gap-2 items-center bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span class="bg-amber-500 text-slate-950 px-2 py-0.5 rounded font-black">${tl[i].year}</span><span class="truncate">${escapeHtml(tl[i].title)}</span></div>`;
           }
-          if (i < tl.length) h += `<div class="flex gap-2 items-center bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span class="bg-amber-500 text-slate-950 px-2 py-0.5 rounded font-black">${tl[i].year}</span><span class="truncate">${escapeHtml(tl[i].title)}</span></div>`;
+          tlUI.innerHTML = h;
         }
-        tlUI.innerHTML = h;
       } else if (st.mode === 'year') {
         tlUI.classList.add('hidden'); bUI.classList.add('hidden'); yUI.classList.remove('hidden');
         document.getElementById('p-score-label').textContent = me.score || 0;
