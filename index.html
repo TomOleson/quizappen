@@ -111,6 +111,11 @@
             <h3 class="text-xs font-black uppercase text-slate-400 mb-3">Topplista</h3>
             <div id="host-scoreboard" class="space-y-2"></div>
           </div>
+
+          <div class="panel rounded-3xl p-5">
+            <h3 class="text-xs font-black uppercase text-amber-400 mb-3">Bonus / Fritextsvar</h3>
+            <div id="host-bonus-list" class="space-y-2"></div>
+          </div>
         </div>
 
         <div class="lg:col-span-8 panel rounded-3xl p-6 flex flex-col justify-between min-h-[460px] text-center">
@@ -186,6 +191,17 @@
           <input id="p-year-slider" type="range" min="1900" max="2026" value="1995" oninput="document.getElementById('p-year-value').textContent=this.value" class="w-full" />
           <button id="p-year-submit" onclick="playerSubmitYear()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black">Skicka gissning</button>
         </div>
+
+        <!-- FRITEXTFÄLT FÖR BONUSPOÄNG -->
+        <div id="p-bonus-ui" class="hidden pt-3 border-t border-slate-800 space-y-2 text-left">
+          <label for="p-bonus-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Bonus / Artist / Följdfråga</label>
+          <div class="flex gap-2">
+            <input id="p-bonus-input" type="text" maxlength="80" placeholder="Skriv ditt bonussvar..." class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500" />
+            <button onclick="playerSubmitBonus()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0">Skicka</button>
+          </div>
+          <p id="p-bonus-sent" class="hidden text-[11px] font-bold text-emerald-400"></p>
+        </div>
+
         <div id="p-answer-reveal" class="hidden p-4 rounded-xl bg-slate-900 border border-emerald-500/40">
           <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1">Rätt svar på spelad fråga</div>
           <div id="p-ans-year" class="text-3xl font-black text-amber-400"></div>
@@ -378,7 +394,7 @@
     function goHome() { stopMedia(); hideAll(); document.getElementById('view-home').classList.remove('hidden'); document.getElementById('header-home-btn').classList.add('hidden'); }
 
     let hostRoom = null, hostPool = [];
-    let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, roundId:0, awardedRound:-1 };
+    let hostState = { room:'', mode:'timeline', category:'Alla', players:{}, buzzerWinner:null, buzzerLocked:false, answerVisible:false, currentQuestion:null, guesses:{}, placements:{}, bonusAnswers:{}, roundId:0, awardedRound:-1 };
 
     function resetHostState() {
       hostState = {
@@ -392,6 +408,7 @@
         currentQuestion: null,
         guesses: {},
         placements: {},
+        bonusAnswers: {},
         roundId: 0,
         awardedRound: -1
       };
@@ -410,6 +427,7 @@
         else if (ev.type === 'buzz') db.ref(`rooms/${code}`).transaction(c => { if (c && !c.buzzerLocked) { c.buzzerLocked = true; c.buzzerWinner = {id:ev.id, name:ev.name}; } return c; });
         else if (ev.type === 'guess') db.ref(`rooms/${code}/guesses/${ev.id}`).set({id:ev.id, name:ev.name, year:ev.year});
         else if (ev.type === 'place') db.ref(`rooms/${code}/placements/${ev.id}`).set({id:ev.id, name:ev.name, slotIndex:ev.slotIndex});
+        else if (ev.type === 'bonus') db.ref(`rooms/${code}/bonusAnswers/${ev.id}`).set({id:ev.id, name:ev.name, text:ev.text});
       } else if (localChannel) localChannel.postMessage({ type:'player_event', room:code, event:ev });
     }
 
@@ -450,7 +468,7 @@
       const q = avail[Math.floor(Math.random()*avail.length)];
       hostPool = hostPool.filter(x => x.id !== q.id);
       hostState.currentQuestion = q; hostState.buzzerWinner = null; hostState.buzzerLocked = false;
-      hostState.answerVisible = false; hostState.guesses = {}; hostState.placements = {}; hostState.roundId++;
+      hostState.answerVisible = false; hostState.guesses = {}; hostState.placements = {}; hostState.bonusAnswers = {}; hostState.roundId++;
       document.getElementById('host-q-badge').textContent = `Fråga #${hostState.roundId}`;
       const cb = document.getElementById('host-cat-badge'); cb.textContent = q.category; cb.classList.remove('hidden');
       document.getElementById('host-answer-box').classList.add('hidden');
@@ -473,6 +491,17 @@
         hostState.buzzerLocked = false;
         hostState.buzzerWinner = null;
       }
+      pushHostState();
+      renderHostUI();
+    }
+    function hostAwardBonus(id) {
+      const p = hostState.players && hostState.players[id];
+      if (!p) return;
+      p.score = (p.score || 0) + 1;
+      if (hostState.bonusAnswers && hostState.bonusAnswers[id]) {
+        hostState.bonusAnswers[id].awarded = true;
+      }
+      toast(`+1 bonuspoäng till ${p.name}!`);
       pushHostState();
       renderHostUI();
     }
@@ -525,6 +554,17 @@
       document.getElementById('host-scoreboard').innerHTML = list.length ? list.map(p =>
         `<div class="flex justify-between bg-slate-900 px-3 py-2 rounded-xl text-xs font-bold"><span>${escapeHtml(p.name)}</span><span class="text-amber-400">${hostState.mode==='timeline' ? `${(p.timeline||[]).length}/${TARGET_CARDS} kort` : (p.score||0)}</span></div>`
       ).join('') : `<p class="text-xs text-slate-500">Väntar på spelare...</p>`;
+
+      const bonusList = Object.values(hostState.bonusAnswers || {});
+      document.getElementById('host-bonus-list').innerHTML = bonusList.length ? bonusList.map(b =>
+        `<div class="bg-slate-900 p-2.5 rounded-xl text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-sky-300 truncate">${escapeHtml(b.name)}</span>
+            <button onclick="hostAwardBonus('${b.id}')" class="px-2 py-1 rounded-lg ${b.awarded ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500 text-slate-950'} font-black shrink-0">${b.awarded ? '✔ +1' : '+1 poäng'}</button>
+          </div>
+          <p class="text-slate-200 break-words">${escapeHtml(b.text)}</p>
+        </div>`
+      ).join('') : `<p class="text-xs text-slate-500">Inga fritextsvar än...</p>`;
     }
 
     const playerId = 'p_' + Math.random().toString(36).slice(2,9);
@@ -603,6 +643,22 @@
         btn.disabled = Boolean(st.buzzerLocked);
         document.getElementById('p-buzzer-feedback').textContent = st.buzzerWinner ? (st.buzzerWinner.id===playerId ? 'DU VAR FÖRST!' : `${st.buzzerWinner.name} buzzade först!`) : 'Redo!';
       }
+
+      const bonusUI = document.getElementById('p-bonus-ui');
+      const bonusSent = document.getElementById('p-bonus-sent');
+      const myBonus = st.bonusAnswers && st.bonusAnswers[playerId];
+      if (st.currentQuestion) {
+        bonusUI.classList.remove('hidden');
+        if (myBonus && myBonus.text) {
+          bonusSent.textContent = `✔ Skickat: "${myBonus.text}"${myBonus.awarded ? ' (+1 bonuspoäng!)' : ''}`;
+          bonusSent.classList.remove('hidden');
+        } else {
+          bonusSent.classList.add('hidden');
+        }
+      } else {
+        bonusUI.classList.add('hidden');
+      }
+
       const ans = document.getElementById('p-answer-reveal');
       const needsStarter = st.mode === 'timeline' && !tl.length;
       if (st.answerVisible && st.currentQuestion && !needsStarter) {
@@ -615,6 +671,14 @@
     }
     function playerBuzz() { sendPlayerEvent(playerRoom, {type:'buzz', id:playerId, name:playerName}); }
     function playerSubmitYear() { sendPlayerEvent(playerRoom, {type:'guess', id:playerId, name:playerName, year:Number(document.getElementById('p-year-slider').value)}); toast('Gissning skickad!'); }
+    function playerSubmitBonus() {
+      const inp = document.getElementById('p-bonus-input');
+      const text = inp.value.trim();
+      if (!text) { toast('Skriv något först!'); return; }
+      sendPlayerEvent(playerRoom, {type:'bonus', id:playerId, name:playerName, text});
+      inp.value = '';
+      toast('Bonussvar skickat!');
+    }
 
     let localPool = [], localQ = null;
     function openLocalView() { hideAll(); document.getElementById('view-local').classList.remove('hidden'); }
