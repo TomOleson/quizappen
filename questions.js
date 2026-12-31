@@ -99,5 +99,6 @@ window.DEFAULT_QUESTIONS = [
   { id: 128, year: 2010, title: "Rap song", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/rap song_128k.m4a", synth: "", start: 0, end: 15 },
   { id: 129, year: 2004, title: "Hasokult på restaurangen", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/hasokultporestaurangen.mp3", synth: "", start: 0, end: 15 },
   { id: 130, year: 2008, title: "Skönt pals (Viral)", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/skontpals.mp3", synth: "", start: 0, end: 15 },
+  { id: 131, year: 2015, title: "Dricker du energidryck eller inte?", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/Dricker du energidryck eller inte_128k.mp3", synth: "", start: 0, end: 15 },
   { id: 132, year: 2014, title: "Kish tito / Orimligt idol", category: "Svenskt", deezerQuery: "", fallbackQuery: "", videoId: "", audio: "audio/kishtitomitaorimligtidol.mp3", synth: "", start: 0, end: 15 }
 ];
