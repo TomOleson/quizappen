@@ -207,6 +207,12 @@
             <div id="host-buzzer-name" class="text-2xl font-black text-white"></div>
           </div>
 
+          <div id="host-answer-box" class="hidden p-4 rounded-2xl bg-slate-950/80 border border-amber-500/40 text-center space-y-1">
+            <div class="text-[10px] font-bold uppercase text-amber-400">Rätt svar</div>
+            <div id="host-ans-year" class="text-4xl font-black text-white"></div>
+            <div id="host-ans-title" class="text-sm font-bold text-slate-300"></div>
+          </div>
+
           <div class="flex flex-col items-center justify-center py-4 gap-4">
             <div id="host-vinyl" class="vinyl flex items-center justify-center">
               <div class="w-4 h-4 rounded-full bg-slate-950 border border-slate-700"></div>
@@ -804,6 +810,15 @@
       }
       hostState.usedIds = [...(hostState.usedIds || []), q.id];
       saveUsedIds(hostRoom, hostState.usedIds);
+      hostState.currentQuestion = q;
+      hostState.roundId = (hostState.roundId || 0) + 1;
+      hostState.answerVisible = false;
+      hostState.buzzerWinner = null;
+      hostState.buzzerLocked = false;
+      hostState.guesses = {};
+      hostState.placements = {};
+      hostState.bonusAnswers = {};
+      hostState.roundResults = {};
       hostState.showPodium = false;
 
       document.getElementById('host-q-badge').textContent = `Fråga #${hostState.roundId}`;
@@ -811,6 +826,56 @@
       catBadge.textContent = q.category || '';
       catBadge.classList.toggle('hidden', !q.category);
       document.getElementById('host-answer-box').classList.add('hidden');
+      document.getElementById('host-audio-status').textContent = 'Laddar ljud...';
+      pushHostState();
+      renderHostUI();
+
+      let src = q.audio || '';
+      if (!src && (q.deezerQuery || q.fallbackQuery)) {
+        src = await loadDeezerPreview(q.deezerQuery || q.fallbackQuery);
+      }
+      if (src) {
+        audioEl.src = src;
+        audioEl.currentTime = q.start || 0;
+        document.getElementById('host-audio-status').textContent = 'Redo – tryck ▶ Spela!';
+        audioEl.play().then(() => {
+          isPlaying = true;
+          document.getElementById('host-audio-status').textContent = 'Spelar nu...';
+          renderHostUI();
+        }).catch(() => {
+          isPlaying = false;
+          renderHostUI();
+        });
+      } else {
+        document.getElementById('host-audio-status').textContent = 'Inget ljud hittades för denna fråga';
+      }
+    }
+
+    function hostPlayToggle() {
+      if (!hostState.currentQuestion) {
+        hostNextQuestion();
+        return;
+      }
+      if (isPlaying) {
+        audioEl.pause();
+        isPlaying = false;
+        document.getElementById('host-audio-status').textContent = 'Pausad';
+      } else {
+        if (!audioEl.src) {
+          toast('Laddar ljud – prova om en sekund');
+          return;
+        }
+        audioEl.play().then(() => {
+          isPlaying = true;
+          document.getElementById('host-audio-status').textContent = 'Spelar nu...';
+          renderHostUI();
+        }).catch(() => {
+          toast('Kunde inte spela upp ljudet. Tryck igen!');
+        });
+      }
+      renderHostUI();
+    }
+
     function hostUndoQuestion() {
       if (!hostHistory.length) return;
       const prev = hostHistory.pop();
