@@ -31,6 +31,9 @@
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    .cat-card-transition {
+      transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
     @keyframes spin-slow {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
@@ -188,7 +191,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 mb-3">
+      <div class="grid grid-cols-2 gap-2 mb-2.5">
         <select id="host-mode" onchange="hostChangeSettings()"
           class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
           <option value="timeline">📅 Tidslinje (Hitster)</option>
@@ -206,6 +209,12 @@
           <option value="TV-spel">TV-spel</option>
           <option value="Historia/Viral">Historia/Viral</option>
         </select>
+      </div>
+
+      <!-- Aktiva kategorier (färgkodade brickor) -->
+      <div class="mb-3">
+        <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">Aktiva kategorier i poolen</div>
+        <div id="host-active-cats" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -249,6 +258,15 @@
           <input id="host-allow-bonus" type="checkbox" checked onchange="hostChangeSettings()"
             class="w-4 h-4 accent-amber-400 shrink-0" />
         </label>
+
+        <label class="flex items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white">👑 Exklusiv bonusfråga (5 bonuspoäng)</div>
+            <div class="text-[10px] text-slate-400">Låt lag lösa in 5 bonuspoäng för en fråga som låses för övriga</div>
+          </div>
+          <input id="host-allow-exclusive" type="checkbox" checked onchange="hostChangeSettings()"
+            class="w-4 h-4 accent-amber-400 shrink-0" />
+        </label>
       </div>
 
       <!-- Anslutna lag (syns direkt under rumskoden) -->
@@ -268,13 +286,30 @@
       </div>
     </div>
 
-    <!-- Main Player Card -->
-    <div class="glass rounded-3xl p-4 mb-3">
-      <div class="flex items-center justify-between mb-2">
-        <span id="host-round-badge" class="text-xs font-bold bg-slate-800 text-slate-200 px-2.5 py-1 rounded-full">Redo</span>
-        <div class="flex items-center gap-2">
-          <span id="host-cat-badge" class="hidden text-xs font-bold bg-indigo-500/30 text-indigo-200 px-2.5 py-1 rounded-full"></span>
-          <button onclick="hostUndo()" id="btn-host-undo" class="btn-press hidden text-xs font-bold bg-slate-800 text-amber-300 px-2.5 py-1 rounded-full">
+    <!-- Main Player Card (Färgas efter frågans kategori) -->
+    <div id="host-question-card" class="glass cat-card-transition rounded-3xl p-4 mb-3">
+      <!-- Exklusiv fråga BOKAD (inför nästa fråga) -->
+      <div id="host-exclusive-pending-banner" class="hidden bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-orange-500/25 border border-amber-400/60 rounded-2xl p-3 mb-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[10px] font-black uppercase tracking-widest text-amber-300">👑 EXKLUSIV FRÅGA BOKAD!</div>
+          <div id="host-exclusive-pending-text" class="text-xs font-bold text-white mt-0.5"></div>
+        </div>
+        <button onclick="hostCancelExclusivePending()" class="btn-press shrink-0 bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 text-amber-200 text-[11px] font-bold px-2.5 py-1.5 rounded-xl">
+          ↩ Återbetala
+        </button>
+      </div>
+
+      <!-- Exklusiv fråga PÅGÅR (nuvarande runda) -->
+      <div id="host-exclusive-active-banner" class="hidden bg-gradient-to-r from-amber-400/25 to-orange-500/25 border border-amber-300/70 rounded-2xl px-3.5 py-2.5 mb-3 text-center">
+        <div class="text-[10px] font-black uppercase tracking-widest text-amber-300">👑 PÅGÅENDE EXKLUSIV FRÅGA</div>
+        <div id="host-exclusive-active-text" class="text-sm font-black text-white mt-0.5"></div>
+      </div>
+
+      <div class="flex items-center justify-between mb-2 gap-2">
+        <span id="host-round-badge" class="text-xs font-bold bg-slate-900/80 border border-white/10 text-slate-200 px-2.5 py-1 rounded-full shrink-0">Redo</span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="host-cat-badge" class="hidden text-xs font-black px-3 py-1 rounded-full shadow truncate"></span>
+          <button onclick="hostUndo()" id="btn-host-undo" class="btn-press hidden text-xs font-bold bg-slate-900/80 border border-white/10 text-amber-300 px-2.5 py-1 rounded-full shrink-0">
             ↩ Ångra
           </button>
         </div>
@@ -291,11 +326,11 @@
             </div>
           </div>
         </div>
-        <div id="host-status" class="text-xs font-semibold text-slate-300 mt-3 text-center">Ingen låt vald än</div>
+        <div id="host-status" class="text-xs font-semibold text-slate-200 mt-3 text-center">Ingen låt vald än</div>
       </div>
 
       <!-- Controls -->
-      <button onclick="hostNextQuestion()"
+      <button id="btn-host-next" onclick="hostNextQuestion()"
         class="btn-press w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-3.5 rounded-2xl text-base mb-2 shadow-lg shadow-amber-500/20">
         ⏭ Nästa fråga
       </button>
@@ -330,9 +365,9 @@
       </div>
 
       <!-- Responses & Bonus -->
-      <div class="border-t border-slate-800 pt-3">
+      <div class="border-t border-white/10 pt-3">
         <div class="flex items-center justify-between mb-2">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">
             Inkomna svar & bonus <span id="host-answered-count" class="text-amber-400 ml-1"></span>
           </div>
           <button onclick="hostUnlockBuzzer()" class="text-xs font-bold text-amber-400">Lås upp buzzer</button>
@@ -395,15 +430,33 @@
       </div>
     </div>
 
+    <!-- Exclusive Bonus Redeem Card (Lös in 5 bonuspoäng) -->
+    <div id="p-exclusive-box" class="hidden rounded-2xl p-3 mb-3 border transition"></div>
+
     <!-- Result Banner -->
     <div id="p-result-banner" class="hidden rounded-2xl p-4 mb-3 text-center shadow-lg">
       <div id="p-result-title" class="text-xl font-black"></div>
       <div id="p-result-sub" class="text-xs font-bold mt-1 opacity-90"></div>
     </div>
 
-    <!-- Waiting / Status -->
-    <div id="p-status-card" class="glass rounded-3xl p-4 mb-3 text-center">
-      <div id="p-status-text" class="text-sm font-bold text-slate-200">Väntar på nästa låt...</div>
+    <!-- Exclusive Active Banners (för aktuella rundan) -->
+    <div id="p-exclusive-my-banner" class="hidden bg-gradient-to-r from-amber-400/25 via-yellow-400/20 to-orange-500/25 border border-amber-300/70 rounded-2xl p-3.5 mb-3 text-center shadow-lg">
+      <div class="text-xs font-black uppercase tracking-widest text-amber-300">👑 DIN EXKLUSIVA FRÅGA!</div>
+      <div class="text-xs font-bold text-white mt-0.5">Bara ert lag kan svara på denna fråga – lycka till!</div>
+    </div>
+
+    <div id="p-exclusive-lock-banner" class="hidden bg-slate-900/90 border border-amber-400/40 rounded-2xl p-4 mb-3 text-center shadow-lg">
+      <div class="text-2xl mb-1">🔒</div>
+      <div id="p-exclusive-lock-title" class="text-sm font-black text-amber-300">Exklusiv fråga pågår!</div>
+      <div class="text-xs font-semibold text-slate-300 mt-1">Svarsknapparna är låsta denna runda – ni är med igen på nästa fråga!</div>
+    </div>
+
+    <!-- Waiting / Status / Category Card (Färgas efter frågans kategori) -->
+    <div id="p-status-card" class="glass cat-card-transition rounded-3xl p-4 mb-3 text-center">
+      <div id="p-cat-badge-wrap" class="hidden mb-2 flex justify-center">
+        <span id="p-cat-badge" class="text-xs font-black px-3.5 py-1 rounded-full shadow"></span>
+      </div>
+      <div id="p-status-text" class="text-sm font-bold text-slate-100">Väntar på nästa låt...</div>
     </div>
 
     <!-- Mode: Timeline (Hitster) -->
@@ -554,22 +607,33 @@
       </div>
     </div>
 
-    <!-- Center Vinyl / Answer -->
-    <div class="flex flex-col items-center justify-center my-6">
-      <div id="tv-vinyl" class="w-56 h-56 rounded-full bg-slate-950 border-8 border-slate-800 shadow-2xl flex items-center justify-center vinyl-spin vinyl-paused">
-        <div class="w-40 h-40 rounded-full border border-slate-800 flex items-center justify-center">
-          <div class="w-20 h-20 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
+    <!-- Center Stage Card (Färgas efter frågans kategori) -->
+    <div id="tv-stage-card" class="glass cat-card-transition rounded-3xl p-6 my-6 flex flex-col items-center justify-center text-center">
+      <!-- TV Exclusive Banner -->
+      <div id="tv-exclusive-banner" class="hidden mb-4 bg-gradient-to-r from-amber-400/25 to-orange-500/25 border border-amber-300/70 rounded-2xl px-6 py-2.5">
+        <div class="text-xs font-black uppercase tracking-widest text-amber-300">👑 EXKLUSIV BONUSFRÅGA</div>
+        <div id="tv-exclusive-name" class="text-2xl font-black text-white"></div>
+      </div>
+
+      <!-- TV Category Badge -->
+      <div id="tv-cat-badge-wrap" class="hidden mb-4">
+        <span id="tv-cat-badge" class="text-sm font-black px-5 py-1.5 rounded-full shadow-lg"></span>
+      </div>
+
+      <div id="tv-vinyl" class="w-52 h-52 rounded-full bg-slate-950 border-8 border-slate-800 shadow-2xl flex items-center justify-center vinyl-spin vinyl-paused">
+        <div class="w-36 h-36 rounded-full border border-slate-800 flex items-center justify-center">
+          <div class="w-18 h-18 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center" style="width:4.5rem;height:4.5rem;">
             <div class="w-6 h-6 rounded-full bg-slate-950"></div>
           </div>
         </div>
       </div>
 
-      <div id="tv-answer-box" class="hidden mt-6 glass rounded-3xl px-8 py-5 text-center border border-amber-400/50">
+      <div id="tv-answer-box" class="hidden mt-6 bg-slate-950/90 rounded-3xl px-8 py-5 text-center border border-amber-400/50">
         <div class="text-xs font-bold uppercase tracking-widest text-amber-400">Rätt svar</div>
         <div id="tv-ans-year" class="text-6xl font-black text-white my-1">----</div>
         <div id="tv-ans-title" class="text-2xl font-bold text-slate-200"></div>
       </div>
-      <div id="tv-status" class="mt-4 text-xl font-bold text-slate-300">Redo för nästa låt!</div>
+      <div id="tv-status" class="mt-4 text-xl font-bold text-slate-200">Redo för nästa låt!</div>
     </div>
 
     <!-- Leaderboard (TV) -->
@@ -700,8 +764,10 @@
     }
 
     // =========================================================
-    // HELPERS: XSS-SKYDD, TOAST & BEKRÄFTELSEDIALOG
+    // HELPERS: XSS-SKYDD, TOAST, BEKRÄFTELSE & KATEGORIFÄRGER
     // =========================================================
+    const EXCLUSIVE_COST = 5;
+
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -709,6 +775,96 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function getCategoryTheme(category) {
+      switch (category) {
+        case 'Hitster / Hits':
+          return {
+            icon: '🎵',
+            bgStyle: 'linear-gradient(155deg, rgba(162, 28, 175, 0.42) 0%, rgba(88, 28, 135, 0.48) 45%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(232, 121, 249, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(217, 70, 239, 0.35)',
+            badgeCls: 'bg-fuchsia-500 text-white',
+            pillCls: 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200',
+            accentBorder: '#e879f9'
+          };
+        case 'Svenskt':
+          return {
+            icon: '🇸🇪',
+            bgStyle: 'linear-gradient(155deg, rgba(3, 105, 161, 0.50) 0%, rgba(30, 58, 138, 0.52) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(250, 204, 21, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(56, 189, 248, 0.35)',
+            badgeCls: 'bg-yellow-400 text-slate-950',
+            pillCls: 'bg-sky-500/20 border-yellow-400/50 text-yellow-200',
+            accentBorder: '#facc15'
+          };
+        case 'TV-serie':
+          return {
+            icon: '📺',
+            bgStyle: 'linear-gradient(155deg, rgba(8, 145, 178, 0.46) 0%, rgba(17, 94, 89, 0.48) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(34, 211, 238, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(34, 211, 238, 0.35)',
+            badgeCls: 'bg-cyan-400 text-slate-950',
+            pillCls: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200',
+            accentBorder: '#22d3ee'
+          };
+        case 'Film':
+          return {
+            icon: '🎬',
+            bgStyle: 'linear-gradient(155deg, rgba(190, 18, 60, 0.48) 0%, rgba(127, 29, 29, 0.50) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(251, 113, 133, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(244, 63, 94, 0.35)',
+            badgeCls: 'bg-rose-500 text-white',
+            pillCls: 'bg-rose-500/20 border-rose-400/50 text-rose-200',
+            accentBorder: '#fb7185'
+          };
+        case 'TV-spel':
+          return {
+            icon: '🎮',
+            bgStyle: 'linear-gradient(155deg, rgba(5, 150, 105, 0.46) 0%, rgba(20, 83, 45, 0.50) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(52, 211, 153, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(16, 185, 129, 0.35)',
+            badgeCls: 'bg-emerald-400 text-slate-950',
+            pillCls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200',
+            accentBorder: '#34d399'
+          };
+        case 'Historia/Viral':
+          return {
+            icon: '⚡',
+            bgStyle: 'linear-gradient(155deg, rgba(217, 119, 6, 0.46) 0%, rgba(124, 45, 18, 0.50) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(251, 191, 36, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(245, 158, 11, 0.35)',
+            badgeCls: 'bg-amber-400 text-slate-950',
+            pillCls: 'bg-amber-500/20 border-amber-400/50 text-amber-200',
+            accentBorder: '#fbbf24'
+          };
+        default:
+          // Importerade spellistor & övriga kategorier
+          return {
+            icon: '📥',
+            bgStyle: 'linear-gradient(155deg, rgba(99, 102, 241, 0.46) 0%, rgba(67, 56, 202, 0.48) 48%, rgba(15, 23, 42, 0.88) 100%)',
+            borderColor: 'rgba(129, 140, 248, 0.55)',
+            shadowColor: '0 10px 30px -10px rgba(99, 102, 241, 0.35)',
+            badgeCls: 'bg-indigo-400 text-slate-950',
+            pillCls: 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200',
+            accentBorder: '#818cf8'
+          };
+      }
+    }
+
+    function applyCategoryCardStyle(el, category) {
+      if (!el) return;
+      if (!category) {
+        el.style.background = '';
+        el.style.borderColor = '';
+        el.style.boxShadow = '';
+        return;
+      }
+      const theme = getCategoryTheme(category);
+      el.style.background = theme.bgStyle;
+      el.style.borderColor = theme.borderColor;
+      el.style.boxShadow = theme.shadowColor;
     }
 
     function showToast(message, type = 'info') {
@@ -773,11 +929,13 @@
     function createInitialHostState() {
       const savedIncludeMusic = localStorage.getItem('oq_include_music');
       const savedAllowBonus = localStorage.getItem('oq_allow_bonus');
+      const savedAllowExclusive = localStorage.getItem('oq_allow_exclusive');
       return {
         mode: 'timeline',
         category: 'ALL',
         includeMusic: savedIncludeMusic === null ? true : savedIncludeMusic === '1',
         allowBonusText: savedAllowBonus === null ? true : savedAllowBonus === '1',
+        allowExclusive: savedAllowExclusive === null ? true : savedAllowExclusive === '1',
         roundId: 0,
         scoredRoundId: 0,
         currentQ: null,
@@ -786,6 +944,8 @@
         playing: false,
         usedIds: [],
         buzzerWinner: null,
+        exclusivePending: null,
+        exclusivePlayer: null,
         players: {},
         guesses: {},
         placements: {},
@@ -1042,11 +1202,11 @@
     const BASE_CATEGORIES = [
       { value: 'ALL', label: 'Alla kategorier' },
       { value: 'Hitster / Hits', label: '🎵 Hitster / Hits (110)' },
-      { value: 'Svenskt', label: 'Svenskt' },
-      { value: 'TV-serie', label: 'TV-serie' },
-      { value: 'Film', label: 'Film' },
-      { value: 'TV-spel', label: 'TV-spel' },
-      { value: 'Historia/Viral', label: 'Historia/Viral' }
+      { value: 'Svenskt', label: '🇸🇪 Svenskt' },
+      { value: 'TV-serie', label: '📺 TV-serie' },
+      { value: 'Film', label: '🎬 Film' },
+      { value: 'TV-spel', label: '🎮 TV-spel' },
+      { value: 'Historia/Viral', label: '⚡ Historia/Viral' }
     ];
 
     function loadLocalCustomQuestions() {
@@ -1135,6 +1295,7 @@
         category: val.category || 'ALL',
         includeMusic: val.includeMusic !== false,
         allowBonusText: val.allowBonusText !== false,
+        allowExclusive: val.allowExclusive !== false,
         roundId: val.roundId || 0,
         scoredRoundId: val.scoredRoundId || 0,
         currentQ: val.currentQ || null,
@@ -1143,6 +1304,8 @@
         playing: !!val.playing,
         usedIds: Array.isArray(val.usedIds) ? val.usedIds : [],
         buzzerWinner: val.buzzerWinner || null,
+        exclusivePending: val.exclusivePending || null,
+        exclusivePlayer: val.exclusivePlayer || null,
         players: val.players || {},
         guesses: val.guesses || {},
         placements: val.placements || {},
@@ -1900,6 +2063,7 @@
         if (!val) return;
         showHostDbError('');
         const prevBuzzer = hostState.buzzerWinner?.playerId;
+        const prevPendingId = hostState.exclusivePending?.playerId;
         const prevPlayerIds = new Set(Object.keys(hostState.players || {}));
         const incomingPlayers = val.players || {};
 
@@ -1916,6 +2080,15 @@
         hostState.placements = val.placements || {};
         hostState.bonusAnswers = val.bonusAnswers || {};
         hostState.buzzerWinner = val.buzzerWinner || null;
+        hostState.exclusivePending = val.exclusivePending || null;
+        hostState.exclusivePlayer = val.exclusivePlayer || null;
+
+        if (hostState.exclusivePending?.playerId && hostState.exclusivePending.playerId !== prevPendingId) {
+          showToast(`👑 ${hostState.exclusivePending.avatar || '🎧'} ${hostState.exclusivePending.name} löste in en exklusiv fråga!`, 'success');
+          playSfx('right');
+          vibrate([60, 40, 60]);
+        }
+
         if (hostState.buzzerWinner?.playerId && hostState.buzzerWinner.playerId !== prevBuzzer) {
           playSfx('buzz');
           vibrate(80);
@@ -1969,6 +2142,7 @@
           category: hostState.category,
           includeMusic: hostState.includeMusic !== false,
           allowBonusText: hostState.allowBonusText !== false,
+          allowExclusive: hostState.allowExclusive !== false,
           roundId: hostState.roundId,
           scoredRoundId: hostState.scoredRoundId || 0,
           currentQ: hostState.currentQ || null,
@@ -1977,6 +2151,8 @@
           playing: hostState.playing,
           usedIds: hostState.usedIds || [],
           buzzerWinner: null,
+          exclusivePending: null,
+          exclusivePlayer: null,
           guesses: null,
           placements: null,
           bonusAnswers: null,
@@ -2123,6 +2299,7 @@
         category: hostState.category,
         includeMusic: hostState.includeMusic !== false,
         allowBonusText: hostState.allowBonusText !== false,
+        allowExclusive: hostState.allowExclusive !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2144,6 +2321,7 @@
         category: hostState.category,
         includeMusic: hostState.includeMusic !== false,
         allowBonusText: hostState.allowBonusText !== false,
+        allowExclusive: hostState.allowExclusive !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2152,6 +2330,8 @@
         playing: hostState.playing,
         usedIds: hostState.usedIds || [],
         buzzerWinner: null,
+        exclusivePending: hostState.exclusivePending || null,
+        exclusivePlayer: hostState.exclusivePlayer || null,
         guesses: null,
         placements: null,
         bonusAnswers: null,
@@ -2170,6 +2350,7 @@
         category: hostState.category,
         includeMusic: hostState.includeMusic !== false,
         allowBonusText: hostState.allowBonusText !== false,
+        allowExclusive: hostState.allowExclusive !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2178,6 +2359,8 @@
         playing: hostState.playing,
         usedIds: hostState.usedIds || [],
         buzzerWinner: hostState.buzzerWinner || null,
+        exclusivePending: hostState.exclusivePending || null,
+        exclusivePlayer: hostState.exclusivePlayer || null,
         guesses: hostState.guesses || null,
         placements: hostState.placements || null,
         bonusAnswers: hostState.bonusAnswers || null,
@@ -2187,6 +2370,23 @@
         console.error('Firebase pushFullHostState error:', err);
         showHostDbError(`⚠️ Kunde inte synka rummet (${err?.code || 'fel'}).`);
       });
+    }
+
+    function hostCancelExclusivePending() {
+      const ep = hostState.exclusivePending;
+      if (!ep || !roomRef || hostRoomStatus !== 'live') return;
+      const refund = Number(ep.cost || EXCLUSIVE_COST);
+      askConfirm(
+        'Återbetala exklusiv fråga?',
+        `Avbryter bokningen och ger tillbaka ${refund} bonuspoäng till ${ep.name}.`,
+        () => {
+          roomRef.child(`players/${ep.playerId}/bonus`).transaction(curr => (Number(curr) || 0) + refund);
+          roomRef.update({ exclusivePending: null });
+          hostState.exclusivePending = null;
+          renderHostUI();
+          showToast(`Återbetalade ${refund} bonuspoäng till ${ep.name}.`, 'info');
+        }
+      );
     }
 
     function hostBackToLanding() {
@@ -2242,6 +2442,11 @@
         hostState.allowBonusText = !!bonusEl.checked;
         localStorage.setItem('oq_allow_bonus', hostState.allowBonusText ? '1' : '0');
       }
+      const exclEl = document.getElementById('host-allow-exclusive');
+      if (exclEl) {
+        hostState.allowExclusive = !!exclEl.checked;
+        localStorage.setItem('oq_allow_exclusive', hostState.allowExclusive ? '1' : '0');
+      }
 
       if (prevIncludeMusic && !hostState.includeMusic) {
         if (hostState.category !== 'ALL' && !NON_MUSIC_CATEGORIES.has(hostState.category)) {
@@ -2291,6 +2496,8 @@
         currentQ: hostState.currentQ,
         showAnswer: hostState.showAnswer,
         usedIds: hostState.usedIds,
+        exclusivePending: hostState.exclusivePending,
+        exclusivePlayer: hostState.exclusivePlayer,
         players: hostState.players,
         guesses: hostState.guesses,
         placements: hostState.placements,
@@ -2298,6 +2505,18 @@
         roundResults: hostState.roundResults
       }));
       document.getElementById('btn-host-undo').classList.remove('hidden');
+
+      // Aktivera eventuell bokad exklusiv fråga för denna runda
+      if (hostState.exclusivePending) {
+        hostState.exclusivePlayer = {
+          playerId: hostState.exclusivePending.playerId,
+          name: hostState.exclusivePending.name,
+          avatar: hostState.exclusivePending.avatar || '🎧'
+        };
+        hostState.exclusivePending = null;
+      } else {
+        hostState.exclusivePlayer = null;
+      }
 
       const q = avail[Math.floor(Math.random() * avail.length)];
       hostState.usedIds = [...(hostState.usedIds || []), q.id];
@@ -2405,9 +2624,11 @@
         const q = hostState.currentQ;
         const qYear = Number(q.year);
         const results = {};
+        const exclusivePid = hostState.exclusivePlayer?.playerId || null;
 
         if (hostState.mode === 'year') {
-          const entries = Object.entries(hostState.guesses || {});
+          const entries = Object.entries(hostState.guesses || {})
+            .filter(([pid]) => !exclusivePid || pid === exclusivePid);
           if (entries.length) {
             const bestDiff = Math.min(...entries.map(([, g]) => Math.abs(Number(g.year) - qYear)));
             entries.forEach(([pid, g]) => {
@@ -2434,24 +2655,26 @@
             });
           }
         } else if (hostState.mode === 'timeline') {
-          Object.entries(hostState.placements || {}).forEach(([pid, pl]) => {
-            const p = hostState.players[pid];
-            if (!p) return;
-            const tl = (p.timeline || []).slice().sort((a, b) => a.year - b.year);
-            const idx = Math.max(0, Math.min(tl.length, Number(pl.slotIndex)));
-            const prevYear = idx > 0 ? Number(tl[idx - 1].year) : -Infinity;
-            const nextYear = idx < tl.length ? Number(tl[idx].year) : Infinity;
-            const ok = qYear >= prevYear && qYear <= nextYear;
-            if (ok) {
-              tl.splice(idx, 0, { id: q.id, year: qYear, title: q.title });
-              p.timeline = tl;
-              p.streak = (p.streak || 0) + 1;
-              results[pid] = { status: 'right', points: 1 };
-            } else {
-              p.streak = 0;
-              results[pid] = { status: 'wrong', points: 0 };
-            }
-          });
+          Object.entries(hostState.placements || {})
+            .filter(([pid]) => !exclusivePid || pid === exclusivePid)
+            .forEach(([pid, pl]) => {
+              const p = hostState.players[pid];
+              if (!p) return;
+              const tl = (p.timeline || []).slice().sort((a, b) => a.year - b.year);
+              const idx = Math.max(0, Math.min(tl.length, Number(pl.slotIndex)));
+              const prevYear = idx > 0 ? Number(tl[idx - 1].year) : -Infinity;
+              const nextYear = idx < tl.length ? Number(tl[idx].year) : Infinity;
+              const ok = qYear >= prevYear && qYear <= nextYear;
+              if (ok) {
+                tl.splice(idx, 0, { id: q.id, year: qYear, title: q.title, category: q.category || '' });
+                p.timeline = tl;
+                p.streak = (p.streak || 0) + 1;
+                results[pid] = { status: 'right', points: 1 };
+              } else {
+                p.streak = 0;
+                results[pid] = { status: 'wrong', points: 0 };
+              }
+            });
         }
 
         hostState.roundResults = results;
@@ -2488,6 +2711,36 @@
       else document.getElementById('overlay-podium').classList.add('hidden');
     }
 
+    function renderActiveCategoryPills(pool, usedSet) {
+      const box = document.getElementById('host-active-cats');
+      if (!box) return;
+      const counts = new Map();
+      pool.forEach(q => {
+        const cat = q.category || 'Importerade';
+        if (!counts.has(cat)) counts.set(cat, { total: 0, avail: 0 });
+        const item = counts.get(cat);
+        item.total++;
+        if (!usedSet.has(q.id)) item.avail++;
+      });
+
+      if (!counts.size) {
+        box.innerHTML = '<span class="text-[11px] text-slate-500">Inga frågor i vald kategori.</span>';
+        return;
+      }
+
+      box.innerHTML = Array.from(counts.entries()).map(([cat, c]) => {
+        const theme = getCategoryTheme(cat);
+        const isCurrent = hostState.currentQ?.category === cat;
+        return `
+          <span class="inline-flex items-center gap-1 border text-[11px] font-bold px-2.5 py-0.5 rounded-full transition ${theme.pillCls} ${isCurrent ? 'ring-2 ring-white/70 scale-105' : ''}">
+            <span>${theme.icon}</span>
+            <span>${escapeHtml(cat)}</span>
+            <span class="opacity-75 text-[10px]">(${c.avail})</span>
+          </span>
+        `;
+      }).join('');
+    }
+
     function renderHostUI() {
       syncCategorySelect();
       const pool = getFilteredQuestions();
@@ -2495,10 +2748,13 @@
       const usedInPool = pool.filter(q => usedSet.has(q.id)).length;
       document.getElementById('host-mode').value = hostState.mode;
       document.getElementById('host-category').value = hostState.category;
+
       const musicChk = document.getElementById('host-include-music');
       if (musicChk) musicChk.checked = hostState.includeMusic !== false;
       const bonusChk = document.getElementById('host-allow-bonus');
       if (bonusChk) bonusChk.checked = hostState.allowBonusText !== false;
+      const exclChk = document.getElementById('host-allow-exclusive');
+      if (exclChk) exclChk.checked = hostState.allowExclusive !== false;
 
       const settingsBtn = document.getElementById('btn-host-settings-toggle');
       if (settingsBtn) {
@@ -2506,15 +2762,44 @@
         settingsBtn.textContent = musicOff ? '⚙️ Inställningar (Utan musik)' : '⚙️ Inställningar';
       }
 
+      renderActiveCategoryPills(pool, usedSet);
+
       document.getElementById('host-used-count').textContent = `${usedInPool}/${pool.length} spelade`;
       document.getElementById('host-round-badge').textContent = hostState.roundId ? `Fråga #${hostState.roundId}` : 'Redo';
 
+      // Kategorifärg på frågekortet & badge
+      const qCard = document.getElementById('host-question-card');
       const catBadge = document.getElementById('host-cat-badge');
       if (hostState.currentQ?.category) {
-        catBadge.textContent = hostState.currentQ.category;
-        catBadge.classList.remove('hidden');
+        const theme = getCategoryTheme(hostState.currentQ.category);
+        applyCategoryCardStyle(qCard, hostState.currentQ.category);
+        catBadge.className = `text-xs font-black px-3 py-1 rounded-full shadow truncate ${theme.badgeCls}`;
+        catBadge.textContent = `${theme.icon} ${hostState.currentQ.category}`;
       } else {
-        catBadge.classList.add('hidden');
+        applyCategoryCardStyle(qCard, null);
+        catBadge.className = 'hidden text-xs font-black px-3 py-1 rounded-full shadow truncate';
+      }
+
+      // Exklusiv fråga – bokad (inför nästa) & aktiv (denna runda)
+      const epBanner = document.getElementById('host-exclusive-pending-banner');
+      const epText = document.getElementById('host-exclusive-pending-text');
+      const nextBtn = document.getElementById('btn-host-next');
+      if (hostState.exclusivePending) {
+        epBanner.classList.remove('hidden');
+        epText.textContent = `${hostState.exclusivePending.avatar || '🎧'} ${hostState.exclusivePending.name} löste in ${hostState.exclusivePending.cost || EXCLUSIVE_COST} bonuspoäng – nästa fråga är bara för dem!`;
+        nextBtn.textContent = `👑 Starta exklusiv fråga för ${hostState.exclusivePending.name}`;
+      } else {
+        epBanner.classList.add('hidden');
+        nextBtn.textContent = '⏭ Nästa fråga';
+      }
+
+      const eaBanner = document.getElementById('host-exclusive-active-banner');
+      const eaText = document.getElementById('host-exclusive-active-text');
+      if (hostState.exclusivePlayer && hostState.currentQ) {
+        eaBanner.classList.remove('hidden');
+        eaText.textContent = `Bara ${hostState.exclusivePlayer.avatar || '🎧'} ${hostState.exclusivePlayer.name} kan svara på denna fråga`;
+      } else {
+        eaBanner.classList.add('hidden');
       }
 
       const vinyl = document.getElementById('host-vinyl');
@@ -2568,33 +2853,42 @@
         }
       }
 
+      const exclusivePid = (hostState.exclusivePlayer && hostState.currentQ) ? hostState.exclusivePlayer.playerId : null;
+      const eligibleCount = exclusivePid ? 1 : players.length;
       const answeredCount = hostState.mode === 'year'
-        ? Object.keys(hostState.guesses || {}).length
-        : Object.keys(hostState.placements || {}).length;
+        ? Object.keys(hostState.guesses || {}).filter(pid => !exclusivePid || pid === exclusivePid).length
+        : Object.keys(hostState.placements || {}).filter(pid => !exclusivePid || pid === exclusivePid).length;
       document.getElementById('host-answered-count').textContent =
-        (hostState.mode !== 'buzzer' && players.length) ? `(${answeredCount}/${players.length})` : '';
+        (hostState.mode !== 'buzzer' && players.length) ? `(${answeredCount}/${eligibleCount})` : '';
 
       const respEl = document.getElementById('host-responses');
       if (!players.length) {
         respEl.textContent = 'Inga lag ännu.';
       } else {
         respEl.innerHTML = players.map(([pid, p]) => {
-          let badge = '<span class="text-slate-500">väntar</span>';
-          if (hostState.mode === 'year' && hostState.guesses?.[pid]) {
-            const g = hostState.guesses[pid];
-            badge = `<span class="text-amber-300 font-bold">${escapeHtml(g.year)}${g.doubled ? ' 🎲' : ''}</span>`;
-          } else if (hostState.mode === 'timeline' && hostState.placements?.[pid]) {
-            badge = `<span class="text-emerald-400 font-bold">✔ Placerat</span>`;
+          const isLockedOut = exclusivePid && pid !== exclusivePid;
+          let badge = isLockedOut
+            ? '<span class="text-slate-500">🔒 låst</span>'
+            : '<span class="text-slate-500">väntar</span>';
+          if (!isLockedOut) {
+            if (hostState.mode === 'year' && hostState.guesses?.[pid]) {
+              const g = hostState.guesses[pid];
+              badge = `<span class="text-amber-300 font-bold">${escapeHtml(g.year)}${g.doubled ? ' 🎲' : ''}</span>`;
+            } else if (hostState.mode === 'timeline' && hostState.placements?.[pid]) {
+              badge = `<span class="text-emerald-400 font-bold">✔ Placerat</span>`;
+            }
           }
+          const isExclOwner = exclusivePid === pid;
           const bonusVal = p.bonus || 0;
           const bonusSign = bonusVal >= 0 ? `+${bonusVal}` : `${bonusVal}`;
           const bonusText = hostState.bonusAnswers?.[pid]?.text || '';
           return `
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
+            <div class="bg-slate-900/80 border ${isExclOwner ? 'border-amber-400/60' : 'border-slate-800'} rounded-xl px-3 py-2 ${isLockedOut ? 'opacity-60' : ''}">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-base">${escapeHtml(p.avatar || '🎧')}</span>
                   <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                  ${isExclOwner ? '<span class="text-[10px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-md">👑 EXKLUSIV</span>' : ''}
                   ${badge}
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -2613,7 +2907,7 @@
     }
 
     // =========================================================
-    // PLAYER LOGIC (Anslutningsbekräftelse + Referenskort)
+    // PLAYER LOGIC (Anslutning + Referenskort + Exklusiv fråga)
     // =========================================================
     function renderPlayerConnectionBanner() {
       const banner = document.getElementById('p-conn-banner');
@@ -2653,7 +2947,7 @@
       for (const q of shuffled) {
         if (!seenYears.has(Number(q.year))) {
           seenYears.add(Number(q.year));
-          chosen.push({ id: q.id, year: Number(q.year), title: q.title });
+          chosen.push({ id: q.id, year: Number(q.year), title: q.title, category: q.category || '' });
         }
         if (chosen.length === 3) break;
       }
@@ -2669,16 +2963,20 @@
       const box = document.getElementById('p-ref-options');
       if (!box) return;
       if (!refCardChoices.length) generateReferenceChoices();
-      box.innerHTML = refCardChoices.map((c, idx) => `
-        <button type="button" onclick="selectReferenceCard(${idx})"
-          class="btn-press w-full bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
-            <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Tryck för att välja som startkort</div>
-          </div>
-          <span class="shrink-0 bg-amber-400 text-slate-950 font-black text-sm px-3 py-1 rounded-xl">${escapeHtml(c.year)}</span>
-        </button>
-      `).join('');
+      box.innerHTML = refCardChoices.map((c, idx) => {
+        const theme = getCategoryTheme(c.category);
+        return `
+          <button type="button" onclick="selectReferenceCard(${idx})"
+            style="border-left: 4px solid ${theme.accentBorder};"
+            class="btn-press w-full bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
+              <div class="text-[10px] font-semibold text-slate-400 mt-0.5">${theme.icon} ${escapeHtml(c.category || 'Startkort')} • Tryck för att välja</div>
+            </div>
+            <span class="shrink-0 bg-amber-400 text-slate-950 font-black text-sm px-3 py-1 rounded-xl">${escapeHtml(c.year)}</span>
+          </button>
+        `;
+      }).join('');
     }
 
     window.selectReferenceCard = idx => {
@@ -2686,7 +2984,7 @@
       if (!card || !roomRef) return;
       vibrate(40);
       playSfx('right');
-      const startTimeline = [{ id: card.id, year: Number(card.year), title: card.title }];
+      const startTimeline = [{ id: card.id, year: Number(card.year), title: card.title, category: card.category || '' }];
 
       if (!hostState.players[playerId]) {
         hostState.players[playerId] = {
@@ -2714,6 +3012,58 @@
 
       renderPlayerUI();
     };
+
+    function playerRedeemExclusive() {
+      if (!roomRef || hostState.allowExclusive === false) return;
+      const me = hostState.players?.[playerId];
+      const currentBonus = Number(me?.bonus || 0);
+      if (currentBonus < EXCLUSIVE_COST) {
+        showToast(`Du behöver minst ${EXCLUSIVE_COST} bonuspoäng (du har ${currentBonus}).`, 'error');
+        return;
+      }
+      if (hostState.exclusivePending) {
+        showToast(`${hostState.exclusivePending.name} har redan bokat nästa exklusiva fråga!`, 'error');
+        return;
+      }
+
+      const remaining = currentBonus - EXCLUSIVE_COST;
+      askConfirm(
+        '👑 Lös in exklusiv fråga?',
+        `Drar ${EXCLUSIVE_COST} bonuspoäng (du får ${remaining} kvar). Nästa fråga blir exklusiv och låses för alla andra lag!`,
+        () => {
+          roomRef.child('exclusivePending').transaction(curr => {
+            if (curr) return; // Redan bokad av någon annan
+            return {
+              playerId,
+              name: playerName,
+              avatar: playerAvatar,
+              cost: EXCLUSIVE_COST,
+              ts: Date.now()
+            };
+          }, (err, committed) => {
+            if (err) {
+              showToast('Kunde inte boka exklusiv fråga (' + (err?.code || 'fel') + ')', 'error');
+              return;
+            }
+            if (!committed) {
+              showToast('Ett annat lag hann före att boka nästa exklusiva fråga!', 'error');
+              return;
+            }
+            roomRef.child(`players/${playerId}/bonus`).transaction(b => {
+              const cur = Number(b) || 0;
+              return cur >= EXCLUSIVE_COST ? cur - EXCLUSIVE_COST : cur;
+            });
+            vibrate([50, 40, 80]);
+            playSfx('right');
+            showToast(`👑 Exklusiv fråga bokad! -${EXCLUSIVE_COST} bonuspoäng.`, 'success');
+          });
+        }
+      );
+    }
+
+    function isPlayerLockedByExclusive() {
+      return !!(hostState.exclusivePlayer && hostState.currentQ && hostState.exclusivePlayer.playerId !== playerId);
+    }
 
     async function checkRoomExists(code, timeoutMs = 4500) {
       if (!db) return { ok: false, reason: 'error', code: firebaseInitError || 'Firebase ej laddat' };
@@ -2867,13 +3217,13 @@
     }
 
     window.playerPlaceCard = slotIndex => {
-      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ || isPlayerLockedByExclusive()) return;
       vibrate(40);
       roomRef.child('placements/' + playerId).set({ slotIndex });
     };
 
     function playerSubmitYear() {
-      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ || isPlayerLockedByExclusive()) return;
       if (hostState.guesses?.[playerId]) return;
       const year = Number(document.getElementById('p-year-slider').value);
       const doubled = document.getElementById('p-double-check').checked;
@@ -2882,7 +3232,7 @@
     }
 
     function playerSubmitBonus() {
-      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ || isPlayerLockedByExclusive()) return;
       const input = document.getElementById('p-bonus-input');
       const text = (input?.value || '').trim();
       if (!text) {
@@ -2896,7 +3246,7 @@
     }
 
     function playerBuzz() {
-      if (!roomRef || hostState.buzzerWinner) return;
+      if (!roomRef || hostState.buzzerWinner || isPlayerLockedByExclusive()) return;
       vibrate(70);
       playSfx('buzz');
       roomRef.child('buzzerWinner').transaction(curr => {
@@ -2969,7 +3319,7 @@
         if (bInput) bInput.value = '';
       }
 
-      const bonusVal = me.bonus || 0;
+      const bonusVal = Number(me.bonus || 0);
       const bonusLabel = bonusVal >= 0 ? `+${bonusVal} bonus` : `${bonusVal} bonus`;
       if (hostState.mode === 'timeline') {
         document.getElementById('p-score-main').textContent = `${tl.length}/10 kort`;
@@ -2987,12 +3337,77 @@
         streakEl.classList.add('hidden');
       }
 
+      const exclusivePid = (hostState.exclusivePlayer && hostState.currentQ) ? hostState.exclusivePlayer.playerId : null;
+      const isExclusiveMine = exclusivePid === playerId;
+      const isLockedByExclusive = !!(exclusivePid && exclusivePid !== playerId);
+
       const pCount = Object.keys(hostState.players || {}).length;
+      const eligibleCount = exclusivePid ? 1 : pCount;
       const aCount = hostState.mode === 'year'
-        ? Object.keys(hostState.guesses || {}).length
-        : Object.keys(hostState.placements || {}).length;
+        ? Object.keys(hostState.guesses || {}).filter(pid => !exclusivePid || pid === exclusivePid).length
+        : Object.keys(hostState.placements || {}).filter(pid => !exclusivePid || pid === exclusivePid).length;
       document.getElementById('p-answered-pill').textContent =
-        (hostState.mode !== 'buzzer' && pCount) ? `${aCount}/${pCount} lag svarat` : '';
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount}/${eligibleCount} lag svarat` : '';
+
+      // Exklusiv fråga – inlösenkort (5 bonuspoäng)
+      const exclBox = document.getElementById('p-exclusive-box');
+      if (exclBox) {
+        if (hostState.allowExclusive === false) {
+          exclBox.classList.add('hidden');
+        } else if (hostState.exclusivePending?.playerId === playerId) {
+          exclBox.className = 'rounded-2xl p-3 mb-3 border bg-amber-400/20 border-amber-300/60 text-center';
+          exclBox.innerHTML = `
+            <div class="text-xs font-black text-amber-200">👑 Din exklusiva fråga är bokad!</div>
+            <div class="text-[11px] font-semibold text-slate-200 mt-0.5">Nästa fråga som värden startar är bara för er.</div>
+          `;
+        } else if (hostState.exclusivePending) {
+          exclBox.className = 'rounded-2xl p-2.5 mb-3 border bg-slate-900/70 border-slate-700 text-center';
+          exclBox.innerHTML = `
+            <div class="text-[11px] font-bold text-slate-300">
+              👑 ${escapeHtml(hostState.exclusivePending.avatar || '🎧')} ${escapeHtml(hostState.exclusivePending.name)} har bokat nästa fråga som exklusiv.
+            </div>
+          `;
+        } else if (bonusVal >= EXCLUSIVE_COST) {
+          exclBox.className = 'rounded-2xl p-3 mb-3 border bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-orange-500/20 border-amber-400/60';
+          exclBox.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-black text-amber-300">👑 Exklusiv fråga upplåst!</div>
+                <div class="text-[11px] text-slate-200">Lös in ${EXCLUSIVE_COST} bonuspoäng (${bonusVal - EXCLUSIVE_COST} kvar efteråt)</div>
+              </div>
+              <button type="button" onclick="playerRedeemExclusive()"
+                class="btn-press shrink-0 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl shadow">
+                Lös in (${EXCLUSIVE_COST} ⭐)
+              </button>
+            </div>
+          `;
+        } else if (bonusVal > 0) {
+          const pct = Math.min(100, Math.round((bonusVal / EXCLUSIVE_COST) * 100));
+          exclBox.className = 'rounded-2xl px-3 py-2 mb-3 border bg-slate-900/60 border-slate-800';
+          exclBox.innerHTML = `
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-300 mb-1">
+              <span>👑 Exklusiv fråga</span>
+              <span class="text-amber-400">${bonusVal}/${EXCLUSIVE_COST} bonuspoäng</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full" style="width:${pct}%"></div>
+            </div>
+          `;
+        } else {
+          exclBox.classList.add('hidden');
+        }
+      }
+
+      // Exklusiv pågående runda – banners
+      document.getElementById('p-exclusive-my-banner').classList.toggle('hidden', !isExclusiveMine);
+      const lockBanner = document.getElementById('p-exclusive-lock-banner');
+      if (isLockedByExclusive) {
+        lockBanner.classList.remove('hidden');
+        document.getElementById('p-exclusive-lock-title').textContent =
+          `Exklusiv fråga för ${hostState.exclusivePlayer.avatar || '🎧'} ${hostState.exclusivePlayer.name}!`;
+      } else {
+        lockBanner.classList.add('hidden');
+      }
 
       // Resultat-banner
       const banner = document.getElementById('p-result-banner');
@@ -3021,6 +3436,21 @@
         banner.classList.add('hidden');
       }
 
+      // Status- & kategorikort med tydlig kategorifärg
+      const statusCard = document.getElementById('p-status-card');
+      const catWrap = document.getElementById('p-cat-badge-wrap');
+      const catBadge = document.getElementById('p-cat-badge');
+      if (hostState.currentQ?.category) {
+        const theme = getCategoryTheme(hostState.currentQ.category);
+        applyCategoryCardStyle(statusCard, hostState.currentQ.category);
+        catWrap.classList.remove('hidden');
+        catBadge.className = `text-xs font-black px-3.5 py-1 rounded-full shadow ${theme.badgeCls}`;
+        catBadge.textContent = `${theme.icon} ${hostState.currentQ.category}`;
+      } else {
+        applyCategoryCardStyle(statusCard, null);
+        catWrap.classList.add('hidden');
+      }
+
       document.getElementById('p-status-text').textContent = hostState.currentQ
         ? (hostState.showAnswer ? `Facit: ${hostState.currentQ.year} – ${hostState.currentQ.title}` : `Fråga #${hostState.roundId} pågår!`)
         : 'Väntar på att värden startar...';
@@ -3030,7 +3460,7 @@
       document.getElementById('p-mode-year').classList.toggle('hidden', hostState.mode !== 'year');
       document.getElementById('p-mode-buzzer').classList.toggle('hidden', hostState.mode !== 'buzzer');
 
-      const lockedRound = !hostState.currentQ || hostState.showAnswer;
+      const lockedRound = !hostState.currentQ || hostState.showAnswer || isLockedByExclusive;
 
       if (hostState.mode === 'timeline') {
         const refPicker = document.getElementById('p-ref-picker');
@@ -3053,13 +3483,15 @@
 
             html += `
               <button onclick="playerPlaceCard(${i})" ${lockedRound ? 'disabled' : ''}
-                class="btn-press w-full py-2.5 rounded-xl text-xs font-black border border-dashed transition ${active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900/60 text-amber-300 border-amber-400/40'} ${lockedRound ? 'opacity-50 cursor-not-allowed' : ''}">
-                ${active ? '✔ Placerad här!' : slotLabel}
+                class="btn-press w-full py-2.5 rounded-xl text-xs font-black border border-dashed transition ${active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900/60 text-amber-300 border-amber-400/40'} ${lockedRound ? 'opacity-40 cursor-not-allowed' : ''}">
+                ${active ? '✔ Placerad här!' : (isLockedByExclusive ? '🔒 Låst denna runda' : slotLabel)}
               </button>
             `;
             if (i < tl.length) {
+              const cardTheme = getCategoryTheme(tl[i].category);
               html += `
-                <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                <div style="border-left: 4px solid ${cardTheme.accentBorder};"
+                  class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
                   <span class="font-bold text-slate-200 truncate pr-2">${escapeHtml(tl[i].title)}</span>
                   <span class="font-black text-amber-400 shrink-0">${escapeHtml(tl[i].year)}</span>
                 </div>
@@ -3087,7 +3519,9 @@
         } else {
           slider.disabled = lockedRound;
           dblCheck.disabled = lockedRound;
-          btn.textContent = lockedRound ? 'Väntar på nästa fråga...' : 'Skicka gissning';
+          btn.textContent = isLockedByExclusive
+            ? '🔒 Låst – Exklusiv fråga pågår'
+            : (lockedRound ? 'Väntar på nästa fråga...' : 'Skicka gissning');
           btn.classList.toggle('opacity-70', lockedRound);
           btn.disabled = lockedRound;
         }
@@ -3096,14 +3530,18 @@
       if (hostState.mode === 'buzzer') {
         const bw = hostState.buzzerWinner;
         const btn = document.getElementById('btn-p-buzz');
-        if (bw) {
+        if (isLockedByExclusive) {
+          btn.disabled = true;
+          btn.classList.add('opacity-40');
+          document.getElementById('p-buzz-status').textContent = `🔒 Låst – exklusiv fråga för ${hostState.exclusivePlayer.name}`;
+        } else if (bw) {
           btn.disabled = true;
           btn.classList.add('opacity-50');
           const winnerName = hostState.players?.[bw.playerId]?.name || bw.name;
           document.getElementById('p-buzz-status').textContent = bw.playerId === playerId ? 'DU BUZZADE FÖRST! 🎉' : `${winnerName} buzzade först!`;
         } else {
           btn.disabled = false;
-          btn.classList.remove('opacity-50');
+          btn.classList.remove('opacity-50', 'opacity-40');
           document.getElementById('p-buzz-status').textContent = 'Tryck först när du kan svaret!';
         }
       }
@@ -3120,8 +3558,8 @@
           const bStatus = document.getElementById('p-bonus-status');
 
           if (bStatus) {
-            bStatus.textContent = myBonus ? '✔ Skickat' : '';
-            bStatus.className = myBonus ? 'text-[11px] font-bold text-emerald-400' : 'text-[11px] font-bold text-slate-400';
+            bStatus.textContent = isLockedByExclusive ? '🔒 Låst' : (myBonus ? '✔ Skickat' : '');
+            bStatus.className = myBonus && !isLockedByExclusive ? 'text-[11px] font-bold text-emerald-400' : 'text-[11px] font-bold text-slate-400';
           }
           if (bInput && document.activeElement !== bInput && myBonus && !bInput.value) {
             bInput.value = myBonus;
@@ -3206,6 +3644,32 @@
 
     function renderTvUI() {
       document.getElementById('tv-vinyl').classList.toggle('vinyl-paused', !hostState.playing);
+
+      // Kategorifärg på TV-scenkortet & badge
+      const stageCard = document.getElementById('tv-stage-card');
+      const catWrap = document.getElementById('tv-cat-badge-wrap');
+      const catBadge = document.getElementById('tv-cat-badge');
+      if (hostState.currentQ?.category) {
+        const theme = getCategoryTheme(hostState.currentQ.category);
+        applyCategoryCardStyle(stageCard, hostState.currentQ.category);
+        catWrap.classList.remove('hidden');
+        catBadge.className = `text-sm font-black px-5 py-1.5 rounded-full shadow-lg ${theme.badgeCls}`;
+        catBadge.textContent = `${theme.icon} ${hostState.currentQ.category}`;
+      } else {
+        applyCategoryCardStyle(stageCard, null);
+        catWrap.classList.add('hidden');
+      }
+
+      // Exklusiv banner på TV
+      const tvExcl = document.getElementById('tv-exclusive-banner');
+      if (hostState.exclusivePlayer && hostState.currentQ) {
+        tvExcl.classList.remove('hidden');
+        document.getElementById('tv-exclusive-name').textContent =
+          `${hostState.exclusivePlayer.avatar || '🎧'} ${hostState.exclusivePlayer.name}`;
+      } else {
+        tvExcl.classList.add('hidden');
+      }
+
       const ans = document.getElementById('tv-answer-box');
       if (hostState.showAnswer && hostState.currentQ) {
         ans.classList.remove('hidden');
@@ -3217,12 +3681,14 @@
         document.getElementById('tv-status').textContent = hostState.currentQ ? `Fråga #${hostState.roundId}` : 'Redo för nästa låt!';
       }
 
+      const exclusivePid = (hostState.exclusivePlayer && hostState.currentQ) ? hostState.exclusivePlayer.playerId : null;
       const pCount = Object.keys(hostState.players || {}).length;
+      const eligibleCount = exclusivePid ? 1 : pCount;
       const aCount = hostState.mode === 'year'
-        ? Object.keys(hostState.guesses || {}).length
-        : Object.keys(hostState.placements || {}).length;
+        ? Object.keys(hostState.guesses || {}).filter(pid => !exclusivePid || pid === exclusivePid).length
+        : Object.keys(hostState.placements || {}).filter(pid => !exclusivePid || pid === exclusivePid).length;
       document.getElementById('tv-answered-count').textContent =
-        (hostState.mode !== 'buzzer' && pCount) ? `${aCount} / ${pCount} lag har svarat` : '';
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount} / ${eligibleCount} lag har svarat` : '';
 
       const buzzOv = document.getElementById('tv-buzzer-overlay');
       if (hostState.buzzerWinner) {
