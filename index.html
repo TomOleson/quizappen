@@ -584,9 +584,9 @@
   <!-- 4. TV VIEW (Clean Big Screen)                             -->
   <!-- ========================================================= -->
   <div id="view-tv" class="hidden min-h-screen p-6 flex flex-col justify-between relative">
-    <button onclick="tvBackToLanding()"
+    <button onclick="tvBackToHost()"
       class="btn-press absolute top-5 left-5 glass px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 z-20">
-      ← Tillbaka
+      ← Värd-kontroll
     </button>
 
     <!-- TV Buzzer Overlay -->
@@ -3632,14 +3632,19 @@
       });
     }
 
-    function tvBackToLanding() {
+    function tvBackToHost() {
+      const targetCode = roomCode;
       if (roomRef) roomRef.off();
       roomRef = null;
       role = null;
       document.getElementById('overlay-podium').classList.add('hidden');
       history.replaceState({}, '', window.location.pathname);
-      updateResumeHostButton();
-      showView('view-landing');
+      if (targetCode) {
+        startAsHost(targetCode);
+      } else {
+        updateResumeHostButton();
+        showView('view-landing');
+      }
     }
 
     function renderTvUI() {
