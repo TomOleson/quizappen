@@ -207,6 +207,22 @@
           </button>
         </div>
       </div>
+
+      <!-- Anslutna lag (syns direkt under rumskoden) -->
+      <div class="border-t border-slate-800 mt-3 pt-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <span id="host-conn-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+            Anslutna lag
+          </span>
+          <span id="host-joined-badge" class="text-[11px] font-black text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
+            0 anslutna
+          </span>
+        </div>
+        <div id="host-joined-list" class="flex flex-wrap gap-1.5 text-xs text-slate-400">
+          <span class="text-slate-500">Väntar på att lag ska ansluta...</span>
+        </div>
+      </div>
     </div>
 
     <!-- Main Player Card -->
@@ -972,6 +988,13 @@
           gain.gain.setValueAtTime(0.15, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
           osc.start(now); osc.stop(now + 0.25);
+        } else if (type === 'join') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now); osc.stop(now + 0.25);
         }
       } catch (e) {}
     }
@@ -1673,11 +1696,32 @@
         if (roomRef) roomRef.off();
         roomRef = db.ref('rooms/' + roomCode);
         pushFullHostState();
+
+        // Visa grön/röd prick beroende på om anslutningen mot Firebase är aktiv
+        db.ref('.info/connected').on('value', connSnap => {
+          const dot = document.getElementById('host-conn-dot');
+          if (!dot) return;
+          const isOnline = !!connSnap.val();
+          dot.className = `w-2 h-2 rounded-full inline-block ${isOnline ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'}`;
+        });
+
         roomRef.on('value', snap => {
           const val = snap.val();
           if (!val) return;
           const prevBuzzer = hostState.buzzerWinner?.playerId;
-          hostState.players = val.players || {};
+          const prevPlayerIds = new Set(Object.keys(hostState.players || {}));
+          const incomingPlayers = val.players || {};
+
+          // Meddela admin så fort ett nytt lag ansluter
+          Object.entries(incomingPlayers).forEach(([pid, p]) => {
+            if (!prevPlayerIds.has(pid) && p?.name) {
+              showToast(`${p.avatar || '🎧'} ${p.name} anslöt till rummet!`, 'success');
+              playSfx('join');
+              vibrate(40);
+            }
+          });
+
+          hostState.players = incomingPlayers;
           hostState.guesses = val.guesses || {};
           hostState.placements = val.placements || {};
           hostState.buzzerWinner = val.buzzerWinner || null;
@@ -1686,6 +1730,9 @@
             vibrate(80);
           }
           renderHostUI();
+        }, err => {
+          console.error('Host room listener error:', err);
+          showToast('Kunde inte lyssna på lag (' + (err?.code || 'fel') + ')', 'error');
         });
       }
       renderHostUI();
@@ -1710,7 +1757,7 @@
       });
     }
 
-    // Används vid start av ny runda, ångra eller full synk
+    // Används vid start av nytt rum eller ångra
     function pushFullHostState() {
       if (!roomRef) return;
       roomRef.update({
@@ -1734,8 +1781,8 @@
       });
     }
 
-    // Används vid start av ny runda, ångra eller full synk
-    function pushFullHostState() {
+    // Används vid ny fråga så att lag som precis ansluter aldrig skrivs över
+    function pushNewRoundState() {
       if (!roomRef) return;
       roomRef.update({
         mode: hostState.mode,
@@ -1747,11 +1794,13 @@
         showPodium: hostState.showPodium,
         playing: hostState.playing,
         usedIds: hostState.usedIds || [],
-        buzzerWinner: hostState.buzzerWinner || null,
-        guesses: hostState.guesses || null,
-        placements: hostState.placements || null,
-        roundResults: hostState.roundResults || null,
-        players: hostState.players || {}
+        buzzerWinner: null,
+        guesses: null,
+        placements: null,
+        roundResults: null
+      }).catch(err => {
+        console.error('Firebase pushNewRoundState error:', err);
+        showToast('Kunde inte starta ny runda i databasen (' + (err?.code || 'okänt fel') + ')', 'error');
       });
     }
 
@@ -1844,7 +1893,7 @@
       const reqId = ++audioReqId;
       audio.pause();
       document.getElementById('host-status').textContent = 'Hämtar ljud...';
-      pushFullHostState();
+      pushNewRoundState();
       renderHostUI();
 
       const src = await resolveQuestionAudio(q);
@@ -2059,6 +2108,23 @@
 
       const players = Object.entries(hostState.players || {});
       document.getElementById('host-player-count').textContent = `${players.length} lag`;
+
+      // Uppdatera "Anslutna lag"-rutan högst upp i rumskortet
+      const joinedBadge = document.getElementById('host-joined-badge');
+      const joinedList = document.getElementById('host-joined-list');
+      if (joinedBadge && joinedList) {
+        joinedBadge.textContent = `${players.length} anslutna`;
+        if (!players.length) {
+          joinedList.innerHTML = '<span class="text-slate-500">Väntar på att lag ska ansluta...</span>';
+        } else {
+          joinedList.innerHTML = players.map(([, p]) => `
+            <span class="inline-flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-400/30 text-emerald-100 font-bold px-2.5 py-1 rounded-full text-xs">
+              <span>${escapeHtml(p.avatar || '🎧')}</span>
+              <span>${escapeHtml(p.name)}</span>
+            </span>
+          `).join('');
+        }
+      }
 
       const answeredCount = hostState.mode === 'year'
         ? Object.keys(hostState.guesses || {}).length
