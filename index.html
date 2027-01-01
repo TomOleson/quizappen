@@ -182,6 +182,8 @@
         <select id="host-category" onchange="hostChangeSettings()"
           class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
           <option value="ALL">Alla kategorier</option>
+          <option value="Hitster / Hits">🎵 Hitster / Hits</option>
+          <option value="Importerade">📥 Importerade</option>
           <option value="Svenskt">Svenskt</option>
           <option value="TV-serie">TV-serie</option>
           <option value="Film">Film</option>
@@ -190,14 +192,20 @@
         </select>
       </div>
 
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <span id="host-used-count" class="text-xs font-bold bg-slate-900/90 border border-slate-700 px-3 py-1.5 rounded-xl text-slate-300">
           0/0 spelade
         </span>
-        <button onclick="hostResetUsed()"
-          class="btn-press bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl">
-          ♻️ Återställ spelade
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="openImportModal()"
+            class="btn-press bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl">
+            ➕ Importera låtar
+          </button>
+          <button onclick="hostResetUsed()"
+            class="btn-press bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl">
+            ♻️ Återställ spelade
+          </button>
+        </div>
       </div>
     </div>
 
@@ -478,6 +486,74 @@
   </div>
 
   <!-- ========================================================= -->
+  <!-- 5B. IMPORT SONGS MODAL (Host)                             -->
+  <!-- ========================================================= -->
+  <div id="modal-import" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[55] flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-black text-white">➕ Importera låtar & spellistor</h3>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+
+      <!-- Snabb-sökning efter Deezer-spellista (t.ex. Flashback Party) -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 mb-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-400">🔍 Sök Deezer-spellista</span>
+          <button type="button" onclick="quickSearchDeezerPlaylist('Flashback Party')"
+            class="btn-press text-[11px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">
+            🎉 Flashback Party
+          </button>
+        </div>
+        <div class="flex gap-2">
+          <input id="deezer-pl-query" type="text" placeholder="t.ex. Flashback Party, 90s Hits..."
+            onkeydown="if(event.key==='Enter') uiSearchDeezerPlaylists()"
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-400" />
+          <button type="button" onclick="uiSearchDeezerPlaylists()"
+            class="btn-press bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-2 rounded-xl text-xs">
+            Sök
+          </button>
+        </div>
+        <div id="deezer-pl-results" class="space-y-1.5 mt-2 empty:mt-0"></div>
+      </div>
+
+      <!-- Kategori / Listnamn -->
+      <div class="mb-3">
+        <label class="text-[11px] font-bold text-slate-400 block mb-1">Spara i kategori / listnamn</label>
+        <input id="import-category-name" type="text" maxlength="30" value="Importerade" placeholder="t.ex. Flashback Party"
+          class="w-full bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400" />
+      </div>
+
+      <p class="text-[11px] text-slate-400 mb-1.5 leading-relaxed">
+        Eller klistra in en <span class="text-amber-300 font-semibold">Deezer-länk</span> / låtlista (<span class="text-amber-300 font-semibold">Artist - Låt</span> eller <span class="text-amber-300 font-semibold">1976 - Artist - Låt</span>):
+      </p>
+
+      <textarea id="import-input" rows="4"
+        placeholder="https://www.deezer.com/sv/playlist/...&#10;eller:&#10;ABBA - Dancing Queen&#10;1989 - Technotronic - Pump Up The Jam"
+        class="w-full bg-slate-950/90 border border-slate-700 rounded-2xl p-3 text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400 mb-3"></textarea>
+
+      <div id="import-progress" class="hidden text-xs font-bold text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-xl py-2 px-3 mb-3 text-center"></div>
+
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span id="import-saved-count" class="text-[11px] font-bold text-slate-400">0 importerade låtar</span>
+        <button onclick="clearImportedSongs()" class="text-[11px] font-bold text-rose-400 hover:text-rose-300">
+          🗑 Rensa importerade
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="closeImportModal()"
+          class="btn-press flex-1 bg-slate-800 text-slate-300 font-bold py-3 rounded-xl text-xs">
+          Stäng
+        </button>
+        <button id="btn-run-import" onclick="runSongImport()"
+          class="btn-press flex-1 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black py-3 rounded-xl text-xs">
+          Importera text / länk
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
   <!-- 6. TOAST & CONFIRMATION MODAL (Ersätter alert/confirm)    -->
   <!-- ========================================================= -->
   <div id="toast-container" class="fixed top-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-4"></div>
@@ -601,6 +677,94 @@
     let wakeLock = null;
     let lastShownPodium = false;
     let lastPlayerRoundId = -1;
+
+    // =========================================================
+    // INBYGGT HITSTER-PAKET & IMPORTERADE LÅTAR
+    // =========================================================
+    const HITSTER_PACK = [
+      { id: 1001, year: 1976, title: "ABBA – Dancing Queen", category: "Hitster / Hits", deezerQuery: 'artist:"ABBA" track:"Dancing Queen"', fallbackQuery: "ABBA Dancing Queen", start: 0, end: 30 },
+      { id: 1002, year: 1975, title: "Queen – Bohemian Rhapsody", category: "Hitster / Hits", deezerQuery: 'artist:"Queen" track:"Bohemian Rhapsody"', fallbackQuery: "Queen Bohemian Rhapsody", start: 0, end: 30 },
+      { id: 1003, year: 1982, title: "Michael Jackson – Billie Jean", category: "Hitster / Hits", deezerQuery: 'artist:"Michael Jackson" track:"Billie Jean"', fallbackQuery: "Michael Jackson Billie Jean", start: 0, end: 30 },
+      { id: 1004, year: 1985, title: "a-ha – Take On Me", category: "Hitster / Hits", deezerQuery: 'artist:"a-ha" track:"Take On Me"', fallbackQuery: "a-ha Take On Me", start: 0, end: 30 },
+      { id: 1005, year: 1982, title: "Toto – Africa", category: "Hitster / Hits", deezerQuery: 'artist:"Toto" track:"Africa"', fallbackQuery: "Toto Africa", start: 0, end: 30 },
+      { id: 1006, year: 1987, title: "Whitney Houston – I Wanna Dance with Somebody", category: "Hitster / Hits", deezerQuery: 'artist:"Whitney Houston" track:"I Wanna Dance with Somebody"', fallbackQuery: "Whitney Houston I Wanna Dance with Somebody", start: 0, end: 30 },
+      { id: 1007, year: 1991, title: "Nirvana – Smells Like Teen Spirit", category: "Hitster / Hits", deezerQuery: 'artist:"Nirvana" track:"Smells Like Teen Spirit"', fallbackQuery: "Nirvana Smells Like Teen Spirit", start: 0, end: 30 },
+      { id: 1008, year: 1995, title: "Oasis – Wonderwall", category: "Hitster / Hits", deezerQuery: 'artist:"Oasis" track:"Wonderwall"', fallbackQuery: "Oasis Wonderwall", start: 0, end: 30 },
+      { id: 1009, year: 1998, title: "Britney Spears – ...Baby One More Time", category: "Hitster / Hits", deezerQuery: 'artist:"Britney Spears" track:"Baby One More Time"', fallbackQuery: "Britney Spears Baby One More Time", start: 0, end: 30 },
+      { id: 1010, year: 1999, title: "Backstreet Boys – I Want It That Way", category: "Hitster / Hits", deezerQuery: 'artist:"Backstreet Boys" track:"I Want It That Way"', fallbackQuery: "Backstreet Boys I Want It That Way", start: 0, end: 30 },
+      { id: 1011, year: 1989, title: "Roxette – The Look", category: "Hitster / Hits", deezerQuery: 'artist:"Roxette" track:"The Look"', fallbackQuery: "Roxette The Look", start: 0, end: 30 },
+      { id: 1012, year: 1992, title: "Ace of Base – All That She Wants", category: "Hitster / Hits", deezerQuery: 'artist:"Ace of Base" track:"All That She Wants"', fallbackQuery: "Ace of Base All That She Wants", start: 0, end: 30 },
+      { id: 1013, year: 1980, title: "Gyllene Tider – Flickorna på TV2", category: "Hitster / Hits", deezerQuery: 'artist:"Gyllene Tider" track:"Flickorna på TV2"', fallbackQuery: "Gyllene Tider Flickorna på TV2", start: 0, end: 30 },
+      { id: 1014, year: 1979, title: "Ted Gärdestad – Satellit", category: "Hitster / Hits", deezerQuery: 'artist:"Ted Gärdestad" track:"Satellit"', fallbackQuery: "Ted Gärdestad Satellit", start: 0, end: 30 },
+      { id: 1015, year: 1983, title: "Carola – Främling", category: "Hitster / Hits", deezerQuery: 'artist:"Carola" track:"Främling"', fallbackQuery: "Carola Främling", start: 0, end: 30 },
+      { id: 1016, year: 2000, title: "Håkan Hellström – Känn ingen sorg för mig Göteborg", category: "Hitster / Hits", deezerQuery: 'artist:"Håkan Hellström" track:"Känn ingen sorg för mig Göteborg"', fallbackQuery: "Håkan Hellström Känn ingen sorg", start: 0, end: 30 },
+      { id: 1017, year: 2002, title: "Kent – Dom andra", category: "Hitster / Hits", deezerQuery: 'artist:"Kent" track:"Dom andra"', fallbackQuery: "Kent Dom andra", start: 0, end: 30 },
+      { id: 1018, year: 2011, title: "Veronica Maggio – Jag kommer", category: "Hitster / Hits", deezerQuery: 'artist:"Veronica Maggio" track:"Jag kommer"', fallbackQuery: "Veronica Maggio Jag kommer", start: 0, end: 30 },
+      { id: 1019, year: 2010, title: "Robyn – Dancing On My Own", category: "Hitster / Hits", deezerQuery: 'artist:"Robyn" track:"Dancing On My Own"', fallbackQuery: "Robyn Dancing On My Own", start: 0, end: 30 },
+      { id: 1020, year: 2013, title: "Avicii – Wake Me Up", category: "Hitster / Hits", deezerQuery: 'artist:"Avicii" track:"Wake Me Up"', fallbackQuery: "Avicii Wake Me Up", start: 0, end: 30 },
+      { id: 1021, year: 2003, title: "Outkast – Hey Ya!", category: "Hitster / Hits", deezerQuery: 'artist:"Outkast" track:"Hey Ya!"', fallbackQuery: "Outkast Hey Ya", start: 0, end: 30 },
+      { id: 1022, year: 2008, title: "Lady Gaga – Poker Face", category: "Hitster / Hits", deezerQuery: 'artist:"Lady Gaga" track:"Poker Face"', fallbackQuery: "Lady Gaga Poker Face", start: 0, end: 30 },
+      { id: 1023, year: 2013, title: "Daft Punk – Get Lucky", category: "Hitster / Hits", deezerQuery: 'artist:"Daft Punk" track:"Get Lucky"', fallbackQuery: "Daft Punk Get Lucky", start: 0, end: 30 },
+      { id: 1024, year: 2019, title: "The Weeknd – Blinding Lights", category: "Hitster / Hits", deezerQuery: 'artist:"The Weeknd" track:"Blinding Lights"', fallbackQuery: "The Weeknd Blinding Lights", start: 0, end: 30 },
+      { id: 1025, year: 2020, title: "Dua Lipa – Levitating", category: "Hitster / Hits", deezerQuery: 'artist:"Dua Lipa" track:"Levitating"', fallbackQuery: "Dua Lipa Levitating", start: 0, end: 30 },
+      { id: 1026, year: 1978, title: "Earth, Wind & Fire – September", category: "Hitster / Hits", deezerQuery: 'artist:"Earth, Wind & Fire" track:"September"', fallbackQuery: "Earth Wind Fire September", start: 0, end: 30 },
+      { id: 1027, year: 1977, title: "Fleetwood Mac – Dreams", category: "Hitster / Hits", deezerQuery: 'artist:"Fleetwood Mac" track:"Dreams"', fallbackQuery: "Fleetwood Mac Dreams", start: 0, end: 30 },
+      { id: 1028, year: 1969, title: "Creedence Clearwater Revival – Fortunate Son", category: "Hitster / Hits", deezerQuery: 'artist:"Creedence Clearwater Revival" track:"Fortunate Son"', fallbackQuery: "Creedence Fortunate Son", start: 0, end: 30 },
+      { id: 1029, year: 1967, title: "Aretha Franklin – Respect", category: "Hitster / Hits", deezerQuery: 'artist:"Aretha Franklin" track:"Respect"', fallbackQuery: "Aretha Franklin Respect", start: 0, end: 30 },
+      { id: 1030, year: 2015, title: "Zara Larsson – Lush Life", category: "Hitster / Hits", deezerQuery: 'artist:"Zara Larsson" track:"Lush Life"', fallbackQuery: "Zara Larsson Lush Life", start: 0, end: 30 }
+    ];
+
+    const BASE_CATEGORIES = [
+      { value: 'ALL', label: 'Alla kategorier' },
+      { value: 'Hitster / Hits', label: '🎵 Hitster / Hits' },
+      { value: 'Svenskt', label: 'Svenskt' },
+      { value: 'TV-serie', label: 'TV-serie' },
+      { value: 'Film', label: 'Film' },
+      { value: 'TV-spel', label: 'TV-spel' },
+      { value: 'Historia/Viral', label: 'Historia/Viral' }
+    ];
+
+    let customQuestions = [];
+    let lastDeezerPlaylistResults = [];
+    let importBusy = false;
+
+    function syncCategorySelect() {
+      const sel = document.getElementById('host-category');
+      if (!sel) return;
+      const baseSet = new Set(BASE_CATEGORIES.map(c => c.value));
+      const customCats = [...new Set(customQuestions.map(q => q.category || 'Importerade'))].filter(c => !baseSet.has(c));
+
+      const options = [
+        BASE_CATEGORIES[0],
+        BASE_CATEGORIES[1],
+        ...customCats.map(c => ({
+          value: c,
+          label: `📥 ${c} (${customQuestions.filter(q => (q.category || 'Importerade') === c).length})`
+        })),
+        ...BASE_CATEGORIES.slice(2)
+      ];
+
+      sel.innerHTML = options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+      if (!options.some(o => o.value === hostState.category)) {
+        hostState.category = 'ALL';
+      }
+      sel.value = hostState.category;
+    }
+
+    if (db) {
+      db.ref('customQuestions').on('value', snap => {
+        const val = snap.val();
+        customQuestions = val ? Object.values(val) : [];
+        const savedCountEl = document.getElementById('import-saved-count');
+        if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
+        syncCategorySelect();
+        if (role === 'host') renderHostUI();
+      });
+    }
+
+    function getAllQuestions() {
+      return [...(window.DEFAULT_QUESTIONS || []), ...HITSTER_PACK, ...customQuestions];
+    }
 
     // Normaliserar Firebase-data (eftersom tomma objekt/listor tas bort av Firebase)
     function normalizeRoomSnapshot(val) {
@@ -787,6 +951,440 @@
     }
 
     // =========================================================
+    // LÅT-IMPORT (Textlista eller publik Deezer-spellista)
+    // =========================================================
+    function openImportModal() {
+      document.getElementById('import-saved-count').textContent = `${customQuestions.length} importerade låtar`;
+      if (!importBusy) document.getElementById('import-progress').classList.add('hidden');
+      document.getElementById('modal-import').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      document.getElementById('modal-import').classList.add('hidden');
+    }
+
+    function searchDeezerPlaylists(query) {
+      return new Promise(resolve => {
+        const cbName = 'dzpls_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = list => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(list);
+        };
+        window[cbName] = data => finish(data?.data || []);
+        s.onerror = () => finish([]);
+        s.src = `https://api.deezer.com/search/playlist?q=${encodeURIComponent(query)}&limit=6&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish([]), 6000);
+      });
+    }
+
+    async function uiSearchDeezerPlaylists() {
+      const q = document.getElementById('deezer-pl-query').value.trim();
+      const box = document.getElementById('deezer-pl-results');
+      if (!q) {
+        showToast('Skriv namnet på en spellista att söka efter!', 'error');
+        return;
+      }
+      box.innerHTML = '<div class="text-xs text-slate-400 py-2 text-center">Söker på Deezer...</div>';
+      const results = await searchDeezerPlaylists(q);
+      lastDeezerPlaylistResults = results;
+      if (!results.length) {
+        box.innerHTML = '<div class="text-xs text-rose-300 py-2 text-center">Inga publika spellistor hittades.</div>';
+        return;
+      }
+      box.innerHTML = results.map((pl, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${escapeHtml(pl.picture_small || '')}" alt="" class="w-9 h-9 rounded-lg object-cover bg-slate-800 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(pl.title)}</div>
+              <div class="text-[10px] text-slate-400 truncate">${escapeHtml(pl.user?.name || 'Deezer')} • ${Number(pl.nb_tracks || 0)} låtar</div>
+            </div>
+          </div>
+          <button type="button" onclick="importDeezerPlaylistFromSearch(${idx})"
+            class="btn-press shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] px-3 py-1.5 rounded-lg">
+            Hämta
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function quickSearchDeezerPlaylist(name) {
+      document.getElementById('deezer-pl-query').value = name;
+      document.getElementById('import-category-name').value = name;
+      uiSearchDeezerPlaylists();
+    }
+
+    function loadDeezerPlaylist(playlistId) {
+      return new Promise(resolve => {
+        const cbName = 'dzpl_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = res => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(res);
+        };
+        window[cbName] = data => finish({
+          title: data?.title || '',
+          tracks: data?.tracks?.data || []
+        });
+        s.onerror = () => finish({ title: '', tracks: [] });
+        s.src = `https://api.deezer.com/playlist/${encodeURIComponent(playlistId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish({ title: '', tracks: [] }), 7000);
+      });
+    }
+
+    function loadDeezerTrackYear(trackId) {
+      if (!trackId) return Promise.resolve(null);
+      return new Promise(resolve => {
+        const cbName = 'dztr_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = yr => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(yr);
+        };
+        window[cbName] = data => {
+          const yr = Number((data?.release_date || '').slice(0, 4));
+          finish(yr >= 1920 && yr <= 2030 ? yr : null);
+        };
+        s.onerror = () => finish(null);
+        s.src = `https://api.deezer.com/track/${encodeURIComponent(trackId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish(null), 4500);
+      });
+    }
+
+    async function lookupMusicBrainzYear(artist, track) {
+      if (!artist || !track) return null;
+      try {
+        const cleanTrack = track.replace(/\s*\(.*?\)/g, '').replace(/\s*-\s*.*remaster.*$/i, '').trim();
+        const q = `artist:"${artist}" AND recording:"${cleanTrack}"`;
+        const res = await fetch(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=5`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        let earliest = null;
+        for (const rec of (data?.recordings || [])) {
+          const yr = Number((rec['first-release-date'] || '').slice(0, 4));
+          if (yr >= 1920 && yr <= 2030 && (!earliest || yr < earliest)) {
+            earliest = yr;
+          }
+        }
+        return earliest;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Slår upp originalårtal via iTunes (väljer tidigaste matchande utgivningsår för att undvika samlingsalbum & Remaster-årtal)
+    // med fallback till MusicBrainz & Deezer så att även stora spellistor (80+ låtar) alltid får årtal.
+    async function lookupOriginalSongMeta(rawQuery, artistHint = '', trackHint = '', deezerTrackId = null) {
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(rawQuery)}&entity=song&limit=15`);
+        if (res.ok) {
+          const data = await res.json();
+          const items = data?.results || [];
+          if (items.length) {
+            const first = items[0];
+            const baseArtist = (artistHint || first.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+            const baseTrack = (trackHint || first.trackName || '')
+              .toLowerCase()
+              .replace(/\s*[\(\[].*?[\)\]]/g, '')
+              .replace(/\s*[-–].*remaster.*$/i, '')
+              .trim();
+
+            let earliestYear = null;
+            for (const item of items) {
+              const yr = Number((item.releaseDate || '').slice(0, 4));
+              if (!yr || yr < 1920 || yr > 2030) continue;
+              const a = (item.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+              const t = (item.trackName || '').toLowerCase();
+              const artistMatches = !baseArtist || a.includes(baseArtist.slice(0, 5)) || baseArtist.includes(a.slice(0, 5));
+              const trackMatches = !baseTrack || t.includes(baseTrack.slice(0, 5));
+              if (artistMatches && trackMatches) {
+                if (!earliestYear || yr < earliestYear) earliestYear = yr;
+              }
+            }
+            if (!earliestYear) {
+              const fallbackYr = Number((first.releaseDate || '').slice(0, 4));
+              if (fallbackYr >= 1920 && fallbackYr <= 2030) earliestYear = fallbackYr;
+            }
+            if (earliestYear) {
+              const cleanTrack = (trackHint || first.trackName || '').replace(/\s*[-–(].*remaster.*$/i, '').trim() || first.trackName;
+              const cleanArtist = artistHint || first.artistName;
+              return {
+                year: earliestYear,
+                artist: cleanArtist,
+                track: cleanTrack,
+                title: `${cleanArtist} – ${cleanTrack}`
+              };
+            }
+          }
+        }
+      } catch (e) {}
+
+      // Fallback om iTunes inte hittade eller tillfälligt bromsar vid stor import
+      let fallbackYear = await lookupMusicBrainzYear(artistHint, trackHint);
+      if (!fallbackYear && deezerTrackId) {
+        fallbackYear = await loadDeezerTrackYear(deezerTrackId);
+      }
+      if (fallbackYear) {
+        const cleanTrack = (trackHint || rawQuery).replace(/\s*[-–(].*remaster.*$/i, '').trim();
+        return {
+          year: fallbackYear,
+          artist: artistHint,
+          track: cleanTrack,
+          title: artistHint ? `${artistHint} – ${cleanTrack}` : cleanTrack
+        };
+      }
+      return null;
+    }
+
+    async function processImportCandidates(candidates, targetCategory) {
+      if (importBusy) return;
+      importBusy = true;
+      const btn = document.getElementById('btn-run-import');
+      const prog = document.getElementById('import-progress');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      prog.classList.remove('hidden');
+
+      const categoryName = (targetCategory || 'Importerade').trim() || 'Importerade';
+      const existingTitles = new Set(
+        customQuestions
+          .filter(q => (q.category || 'Importerade') === categoryName)
+          .map(q => (q.title || '').toLowerCase())
+      );
+
+      const added = [];
+      let completed = 0;
+      const BATCH_SIZE = 3;
+
+      for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+        const slice = candidates.slice(i, i + BATCH_SIZE);
+        const batchResults = await Promise.all(slice.map(async c => {
+          let year = c.year;
+          let artist = c.artist || '';
+          let track = c.track || '';
+          let title = c.title || (artist && track ? `${artist} – ${track}` : c.query);
+
+          if (!year) {
+            const cleanTrackForSearch = track.replace(/\s*\(.*?\)/g, '').trim() || track;
+            const searchStr = (artist && cleanTrackForSearch) ? `${artist} ${cleanTrackForSearch}` : c.query;
+            const meta = await lookupOriginalSongMeta(searchStr, artist, track, c.deezerId);
+            if (!meta) return null;
+            year = meta.year;
+            artist = artist || meta.artist;
+            track = track || meta.track;
+            title = (artist && track) ? `${artist} – ${track}` : meta.title;
+          }
+
+          return {
+            year,
+            title,
+            artist,
+            track,
+            query: c.query
+          };
+        }));
+
+        for (const res of batchResults) {
+          completed++;
+          if (!res) continue;
+          const normTitle = res.title.toLowerCase();
+          if (existingTitles.has(normTitle)) continue;
+          existingTitles.add(normTitle);
+
+          const id = 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+          const cleanTrack = res.track.replace(/\s*\(.*?\)/g, '').trim() || res.track;
+          const dzQuery = (res.artist && cleanTrack) ? `artist:"${res.artist}" track:"${cleanTrack}"` : '';
+          added.push({
+            id,
+            year: res.year,
+            title: res.title,
+            category: categoryName,
+            deezerQuery: dzQuery,
+            fallbackQuery: `${res.artist} ${cleanTrack}`.trim() || res.query,
+            audio: '',
+            start: 0,
+            end: 30
+          });
+        }
+
+        prog.textContent = `Importerar till "${categoryName}" (${Math.min(completed, candidates.length)}/${candidates.length})...`;
+        if (i + BATCH_SIZE < candidates.length) {
+          await new Promise(r => setTimeout(r, 180));
+        }
+      }
+
+      importBusy = false;
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+      prog.classList.add('hidden');
+
+      if (!added.length) {
+        showToast('Inga nya låtar att lägga till (eller så saknades årtal).', 'error');
+        return;
+      }
+
+      if (db) {
+        const updates = {};
+        added.forEach(q => { updates[q.id] = q; });
+        await db.ref('customQuestions').update(updates);
+      } else {
+        customQuestions = [...customQuestions, ...added];
+      }
+
+      document.getElementById('import-input').value = '';
+      hostState.category = categoryName;
+      syncCategorySelect();
+      pushHostMeta();
+      renderHostUI();
+      closeImportModal();
+      showToast(`La till ${added.length} låtar i "${categoryName}"!`, 'success');
+    }
+
+    window.importDeezerPlaylistFromSearch = async idx => {
+      if (importBusy) return;
+      const pl = lastDeezerPlaylistResults[idx];
+      if (!pl) return;
+      const prog = document.getElementById('import-progress');
+      prog.classList.remove('hidden');
+      prog.textContent = `Hämtar "${pl.title}" från Deezer...`;
+
+      const { title, tracks } = await loadDeezerPlaylist(pl.id);
+      if (!tracks.length) {
+        prog.classList.add('hidden');
+        showToast('Kunde inte hämta låtarna i spellistan.', 'error');
+        return;
+      }
+
+      const catInput = document.getElementById('import-category-name');
+      const targetCat = (catInput.value.trim() && catInput.value.trim() !== 'Importerade')
+        ? catInput.value.trim()
+        : (title || pl.title || 'Importerade');
+      catInput.value = targetCat;
+
+      const candidates = tracks.slice(0, 120)
+        .filter(t => t.artist?.name && (t.title_short || t.title))
+        .map(t => ({
+          year: null,
+          deezerId: t.id,
+          artist: t.artist.name,
+          track: t.title_short || t.title,
+          query: `${t.artist.name} ${t.title_short || t.title}`
+        }));
+
+      await processImportCandidates(candidates, targetCat);
+    };
+
+    async function runSongImport() {
+      if (importBusy) return;
+      const raw = document.getElementById('import-input').value.trim();
+      if (!raw) {
+        showToast('Klistra in en Deezer-länk eller låtlista, eller sök ovan!', 'error');
+        return;
+      }
+
+      const prog = document.getElementById('import-progress');
+      prog.classList.remove('hidden');
+      prog.textContent = 'Läser in låtar...';
+
+      let targetCat = document.getElementById('import-category-name').value.trim() || 'Importerade';
+      const candidates = [];
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      for (const line of lines) {
+        const plMatch = line.match(/deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/(\d+)/i);
+        if (plMatch) {
+          prog.textContent = 'Hämtar publik Deezer-spellista...';
+          const { title, tracks } = await loadDeezerPlaylist(plMatch[1]);
+          if (!tracks.length) {
+            showToast('Kunde inte läsa Deezer-spellistan (kontrollera att den är publik).', 'error');
+          }
+          if (title && targetCat === 'Importerade') {
+            targetCat = title;
+            document.getElementById('import-category-name').value = title;
+          }
+          tracks.slice(0, 120).forEach(t => {
+            const trName = t.title_short || t.title;
+            if (t.artist?.name && trName) {
+              candidates.push({
+                year: null,
+                deezerId: t.id,
+                artist: t.artist.name,
+                track: trName,
+                query: `${t.artist.name} ${trName}`
+              });
+            }
+          });
+        } else {
+          const cleaned = line.replace(/^\d+\.\s*/, '');
+          const yearMatch = cleaned.match(/^((?:19|20)\d{2})\s*[-–:]\s*(.+)$/);
+          if (yearMatch) {
+            const yr = Number(yearMatch[1]);
+            const rest = yearMatch[2].trim();
+            const parts = rest.split(/\s*[-–]\s*/);
+            const artist = parts[0] || '';
+            const track = parts.slice(1).join(' - ') || '';
+            candidates.push({
+              year: yr,
+              artist,
+              track,
+              title: track ? `${artist} – ${track}` : rest,
+              query: rest
+            });
+          } else {
+            const parts = cleaned.split(/\s*[-–]\s*/);
+            const artist = parts.length > 1 ? parts[0] : '';
+            const track = parts.length > 1 ? parts.slice(1).join(' - ') : '';
+            candidates.push({
+              year: null,
+              artist,
+              track,
+              query: cleaned
+            });
+          }
+        }
+      }
+
+      if (!candidates.length) {
+        prog.classList.add('hidden');
+        showToast('Hittade inga låtar att importera.', 'error');
+        return;
+      }
+
+      await processImportCandidates(candidates, targetCat);
+    }
+
+    function clearImportedSongs() {
+      if (!customQuestions.length) {
+        showToast('Det finns inga importerade låtar att rensa.', 'info');
+        return;
+      }
+      askConfirm('Rensa importerade låtar?', `Tar bort alla ${customQuestions.length} importerade låtar.`, async () => {
+        if (db) await db.ref('customQuestions').remove();
+        customQuestions = [];
+        syncCategorySelect();
+        document.getElementById('import-saved-count').textContent = '0 importerade låtar';
+        renderHostUI();
+        showToast('Importerade låtar borttagna.', 'success');
+      });
+    }
+
+    // =========================================================
     // AVATAR PICKERS & VIEWS
     // =========================================================
     function renderAvatarPicker(containerId, currentVal, onSelect) {
@@ -960,7 +1558,7 @@
     }
 
     function getFilteredQuestions() {
-      const all = window.DEFAULT_QUESTIONS || [];
+      const all = getAllQuestions();
       if (hostState.category === 'ALL') return all;
       return all.filter(q => q.category === hostState.category);
     }
@@ -1176,10 +1774,13 @@
     }
 
     function renderHostUI() {
-      const allQs = window.DEFAULT_QUESTIONS || [];
+      syncCategorySelect();
+      const pool = getFilteredQuestions();
+      const usedSet = new Set(hostState.usedIds || []);
+      const usedInPool = pool.filter(q => usedSet.has(q.id)).length;
       document.getElementById('host-mode').value = hostState.mode;
       document.getElementById('host-category').value = hostState.category;
-      document.getElementById('host-used-count').textContent = `${(hostState.usedIds || []).length}/${allQs.length} spelade`;
+      document.getElementById('host-used-count').textContent = `${usedInPool}/${pool.length} spelade`;
       document.getElementById('host-round-badge').textContent = hostState.roundId ? `Fråga #${hostState.roundId}` : 'Redo';
 
       const catBadge = document.getElementById('host-cat-badge');
