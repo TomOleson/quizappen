@@ -161,6 +161,9 @@
     <!-- Toppbar -->
     <div class="panel rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
+        <button onclick="exitHostToHome()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200" title="Tillbaka till startsidan">
+          ← Start
+        </button>
         <div>
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rumskod</div>
           <div id="host-room-code" class="text-2xl font-black tracking-widest text-amber-400">----</div>
@@ -338,9 +341,14 @@
   <!-- TV-LÄGE (REN HELSKÄRM) -->
   <div id="view-tv" class="hidden min-h-screen p-6 md:p-10 flex flex-col gap-6">
     <div class="flex justify-between items-center">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-widest text-slate-400">OleQuizet TV-läge</div>
-        <div class="text-3xl font-black text-amber-400">Rum: <span id="tv-room-code">----</span></div>
+      <div class="flex items-center gap-4">
+        <button onclick="exitTvToHome()" class="px-3 py-2 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 opacity-70 hover:opacity-100 transition">
+          ← Tillbaka
+        </button>
+        <div>
+          <div class="text-xs font-bold uppercase tracking-widest text-slate-400">OleQuizet TV-läge</div>
+          <div class="text-3xl font-black text-amber-400">Rum: <span id="tv-room-code">----</span></div>
+        </div>
       </div>
       <div class="flex items-center gap-4">
         <div class="text-right hidden sm:block">
@@ -1000,6 +1008,28 @@
     function openTvPrompt() {
       const code = prompt('Ange rumskod för TV-vyn:')?.trim().toUpperCase();
       if (code) startTvView(code);
+    }
+
+    function exitHostToHome() {
+      if (Object.keys(hostState.players || {}).length > 0) {
+        if (!confirm('Vill du lämna värd-vyn och gå tillbaka till startsidan?')) return;
+      }
+      audioEl.pause();
+      isPlaying = false;
+      if (hostEventsUnsub) { hostEventsUnsub(); hostEventsUnsub = null; }
+      hostRoom = null;
+      showView('home');
+      loadActiveRooms('active-rooms-home-list', 'active-rooms-home');
+    }
+
+    function exitTvToHome() {
+      if (tvStateUnsub) { tvStateUnsub(); tvStateUnsub = null; }
+      try {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch (e) {}
+      showView('home');
+      loadActiveRooms('active-rooms-home-list', 'active-rooms-home');
     }
 
     function copyInviteLink() {
