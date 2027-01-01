@@ -1852,6 +1852,24 @@
       });
     }
 
+    async function diagnoseFirebaseRest(code) {
+      try {
+        const res = await fetchWithTimeout(`${firebaseConfig.databaseURL}/rooms/${encodeURIComponent(code)}.json`, 4500);
+        if (res.status === 401 || res.status === 403) {
+          return 'Firebase nekar åtkomst (401). Kontrollera databasreglerna i Firebase Console (testläget går ut efter 30 dagar).';
+        }
+        if (res.status === 404) {
+          return 'Firebase-databasen hittades inte (404). Kontrollera databaseURL i koden.';
+        }
+        if (res.ok) {
+          return 'Databasen svarar via HTTPS, men realtidsanslutningen (WebSocket) fastnar. Testa stänga av iCloud Privat reläservice, VPN eller annonsblockerare.';
+        }
+        return `Firebase svarade med HTTP ${res.status}.`;
+      } catch (e) {
+        return 'Ingen kontakt med Firebase-servern alls. Kontrollera internetanslutningen eller VPN/brandvägg.';
+      }
+    }
+
     async function createHostRoomOnServer() {
       if (!db) {
         hostRoomStatus = 'error';
@@ -1865,6 +1883,7 @@
       showHostDbError('');
       updateConnectionIndicators();
 
+      try { db.goOnline(); } catch (e) {}
       if (roomRef) roomRef.off();
       roomRef = db.ref('rooms/' + roomCode);
 
@@ -1888,14 +1907,63 @@
 
         const result = await Promise.race([
           roomRef.update(writePayload).then(() => ({ ok: true })),
-          new Promise(resolve => setTimeout(() => resolve({ ok: false, timedOut: true }), 7000))
+          new Promise(resolve => setTimeout(() => resolve({ ok: false, timedOut: true }), 15000))
         ]);
 
         if (role !== 'host') return;
 
         if (!result.ok) {
           hostRoomStatus = 'error';
-          hostServerErrorMsg = 'Servern svarade inte i tid (timeout). Kontrollera nätverket och försök igen.';
+          hostServerErrorMsg = await diagnoseFirebaseRest(roomCode);
+          updateConnectionIndicators();
+          return;
+        }
+
+        localStorage.setItem('oq_last_host_room', roomCode);
+        hostRoomStatus = 'live';
+        isFirebaseOnline = true;
+        attachHostRoomListener();
+        updateConnectionIndicators();
+        renderHostUI();
+        showToast(`🟢 Rum ${roomCode} är live!`, 'success');
+      } catch (err) {
+        console.error('Create room error:', err);
+        hostRoomStatus = 'error';
+        const code = err?.code || err?.message || 'okänt fel';
+        hostServerErrorMsg = `Kunde inte skapa rum (${code})`;
+        showHostDbError(`⚠️ Databasfel (${code}). Kontrollera att dina Firebase Realtime Database-regler tillåter skrivning.`);
+        updateConnectionIndicators();
+      }
+    }
+
+    async function reconnectExistingHostRoom(existingCode) {
+      if (!db) {
+        hostRoomStatus = 'error';
+        hostServerErrorMsg = 'Firebase kunde inte startas';
+        updateConnectionIndicators();
+        return;
+      }
+
+      hostRoomStatus = 'connecting';
+      hostServerErrorMsg = '';
+      showHostDbError('');
+      updateConnectionIndicators();
+
+      try { db.goOnline(); } catch (e) {}
+      if (roomRef) roomRef.off();
+      roomRef = db.ref('rooms/' + existingCode);
+
+      try {
+        const res = await Promise.race([
+          roomRef.once('value').then(snap => ({ ok: true, exists: snap.exists(), val: snap.val() })),
+          new Promise(resolve => setTimeout(() => resolve({ ok: false, timedOut: true }), 15000))
+        ]);
+
+        if (role !== 'host') return;
+
+        if (!res.ok) {
+          hostRoomStatus = 'error';
+          hostServerErrorMsg = await diagnoseFirebaseRest(existingCode);
           updateConnectionIndicators();
           return;
         }
@@ -2546,10 +2614,10 @@
         showToast('Kunde inte spara referenskort (' + (err?.code || 'fel') + ')', 'error');
       });
     };
-
-    async function checkRoomExists(code, timeoutMs = 5000) {
+    async function checkRoomExists(code, timeoutMs = 8000) {
       if (!db) return { ok: false, reason: 'error', code: firebaseInitError || 'Firebase ej laddat' };
       try {
+        db.goOnline();
         const result = await Promise.race([
           db.ref('rooms/' + code).once('value').then(snap => ({
             done: true,
