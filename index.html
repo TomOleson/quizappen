@@ -68,6 +68,10 @@
         <div class="space-y-3">
           <input id="join-name" type="text" placeholder="Ditt / lagets namn" maxlength="24"
             class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 text-sm font-bold placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-bold text-slate-400">Välj avatar:</p>
+            <div id="join-avatar-picker" class="flex flex-wrap gap-1.5"></div>
+          </div>
           <div class="flex gap-2">
             <input id="join-room" type="text" placeholder="Rumskod (t.ex. AB12)" maxlength="8"
               class="flex-1 px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 text-sm font-black uppercase tracking-widest placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
@@ -123,6 +127,7 @@
             class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold" />
           <button onclick="playerRename()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">Spara</button>
         </div>
+        <div id="modal-avatar-picker" class="flex flex-wrap gap-1.5 pt-1"></div>
       </div>
       <div class="space-y-2 pt-2 border-t border-slate-800">
         <p class="text-xs text-slate-400">Aktiva rum just nu:</p>
@@ -380,6 +385,8 @@
     let playerId = localStorage.getItem('olequiz_pid') || ('p_' + Math.random().toString(36).slice(2, 9));
     localStorage.setItem('olequiz_pid', playerId);
     let playerName = localStorage.getItem('olequiz_name') || '';
+    const AVATARS = ['😎','🦊','🐼','🦁','🐸','🐙','🦄','🚀','🎧','🔥','🍕','🎉'];
+    let playerAvatar = localStorage.getItem('olequiz_avatar') || AVATARS[0];
     let playerRoom = '';
     let playerStateUnsub = null;
     let tvStateUnsub = null;
@@ -450,6 +457,25 @@
       ['home', 'host', 'player', 'tv'].forEach(v => {
         document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
       });
+    }
+
+    function renderAvatarPicker(containerId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = AVATARS.map(av => {
+        const active = av === playerAvatar;
+        const cls = active
+          ? 'bg-amber-500 text-slate-950 border-amber-300 scale-110'
+          : 'bg-slate-900 border-slate-700 hover:bg-slate-800';
+        return `<button type="button" onclick="selectAvatar('${av}')" class="w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition ${cls}">${av}</button>`;
+      }).join('');
+    }
+
+    function selectAvatar(av) {
+      playerAvatar = av;
+      localStorage.setItem('olequiz_avatar', av);
+      renderAvatarPicker('join-avatar-picker');
+      renderAvatarPicker('modal-avatar-picker');
     }
 
     function populateCategories() {
@@ -528,16 +554,18 @@
       if (!ev || !ev.type) return;
       if (ev.type === 'join') {
         if (!hostState.players[ev.id]) {
-          hostState.players[ev.id] = { id: ev.id, name: ev.name || 'Lag', score: 0, bonus: 0, timeline: [] };
+          hostState.players[ev.id] = { id: ev.id, name: ev.name || 'Lag', avatar: ev.avatar || '🎵', score: 0, bonus: 0, timeline: [] };
           const starter = questions[Math.floor(Math.random() * questions.length)];
           if (starter) hostState.players[ev.id].timeline = [{ year: starter.year, title: starter.title }];
         } else {
           hostState.players[ev.id].name = ev.name || hostState.players[ev.id].name;
+          if (ev.avatar) hostState.players[ev.id].avatar = ev.avatar;
         }
       } else if (ev.type === 'rename') {
         if (hostState.players[ev.id] && ev.name) {
           const newName = String(ev.name).trim().slice(0, 24);
           hostState.players[ev.id].name = newName;
+          if (ev.avatar) hostState.players[ev.id].avatar = ev.avatar;
           if (hostState.buzzerWinner?.id === ev.id) hostState.buzzerWinner.name = newName;
           if (hostState.guesses?.[ev.id]) hostState.guesses[ev.id].name = newName;
           if (hostState.placements?.[ev.id]) hostState.placements[ev.id].name = newName;
@@ -772,6 +800,7 @@
         return `<div class="flex items-center justify-between ${pad} rounded-xl bg-slate-950/70 border border-slate-800">
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-black text-amber-400 w-5">${i + 1}.</span>
+            <span class="text-base leading-none">${p.avatar || '🎵'}</span>
             <span class="font-bold truncate">${p.name}</span>
           </div>
           <div class="flex items-center gap-2 whitespace-nowrap font-black">
@@ -801,7 +830,8 @@
 
       const ba = document.getElementById('host-buzzer-alert');
       if (hostState.buzzerWinner) {
-        document.getElementById('host-buzzer-name').textContent = hostState.buzzerWinner.name;
+        const bwAv = hostState.players?.[hostState.buzzerWinner.id]?.avatar || '🔔';
+        document.getElementById('host-buzzer-name').textContent = `${bwAv} ${hostState.buzzerWinner.name}`;
         ba.classList.remove('hidden');
       } else ba.classList.add('hidden');
 
@@ -868,7 +898,8 @@
 
         const ba = document.getElementById('tv-buzzer-alert');
         if (st.buzzerWinner) {
-          document.getElementById('tv-buzzer-name').textContent = st.buzzerWinner.name;
+          const bwAv = st.players?.[st.buzzerWinner.id]?.avatar || '🔔';
+          document.getElementById('tv-buzzer-name').textContent = `${bwAv} ${st.buzzerWinner.name}`;
           ba.classList.remove('hidden');
         } else ba.classList.add('hidden');
 
@@ -896,10 +927,10 @@
       playerName = name;
       playerRoom = room;
       localStorage.setItem('olequiz_name', name);
-      document.getElementById('p-name-label').textContent = name;
+      document.getElementById('p-name-label').textContent = `${playerAvatar} ${name}`;
       document.getElementById('p-room-label').textContent = room;
       showView('player');
-      sendPlayerEvent(room, { type: 'join', id: playerId, name });
+      sendPlayerEvent(room, { type: 'join', id: playerId, name, avatar: playerAvatar });
 
       if (db) {
         if (playerStateUnsub) playerStateUnsub();
@@ -1064,6 +1095,7 @@
 
     function openSwitchRoomModal() {
       document.getElementById('rename-input').value = playerName || '';
+      renderAvatarPicker('modal-avatar-picker');
       document.getElementById('switch-room-modal').classList.remove('hidden');
       loadActiveRooms('active-rooms-modal-list');
     }
@@ -1072,10 +1104,10 @@
       if (!newName) { toast('Skriv ett giltigt namn!'); return; }
       playerName = newName;
       localStorage.setItem('olequiz_name', newName);
-      document.getElementById('p-name-label').textContent = newName;
+      document.getElementById('p-name-label').textContent = `${playerAvatar} ${newName}`;
       document.getElementById('join-name').value = newName;
-      sendPlayerEvent(playerRoom, { type: 'rename', id: playerId, name: newName });
-      toast(`Namn ändrat till ${newName}!`);
+      sendPlayerEvent(playerRoom, { type: 'rename', id: playerId, name: newName, avatar: playerAvatar });
+      toast(`Sparat: ${playerAvatar} ${newName}!`);
       closeSwitchRoomModal();
     }
     function closeSwitchRoomModal() {
@@ -1125,6 +1157,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       requestWakeLock();
       populateCategories();
+      renderAvatarPicker('join-avatar-picker');
       if (playerName) document.getElementById('join-name').value = playerName;
       const params = new URLSearchParams(window.location.search);
       const tvCode = params.get('tv');
