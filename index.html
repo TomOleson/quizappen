@@ -112,7 +112,7 @@
           <div id="join-avatar-picker" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
         </div>
 
-        <button onclick="joinAsPlayer()"
+        <button id="btn-join-game" onclick="joinAsPlayer()"
           class="btn-press w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-base py-3.5 rounded-2xl shadow-lg shadow-amber-500/25">
           Gå med i spelet →
         </button>
@@ -804,9 +804,26 @@
       { value: 'Historia/Viral', label: 'Historia/Viral' }
     ];
 
-    let customQuestions = [];
+    function loadLocalCustomQuestions() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('oq_custom_questions') || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalCustomQuestions(list) {
+      try {
+        localStorage.setItem('oq_custom_questions', JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    let customQuestions = loadLocalCustomQuestions();
     let lastDeezerPlaylistResults = [];
     let importBusy = false;
+    let itunesSkipUntil = 0;
+    let itunesFailStreak = 0;
 
     function syncCategorySelect() {
       const sel = document.getElementById('host-category');
@@ -832,13 +849,25 @@
     }
 
     if (db) {
-      db.ref('customQuestions').on('value', snap => {
+      db.ref('rooms/__library/customQuestions').on('value', snap => {
         const val = snap.val();
-        customQuestions = val ? Object.values(val) : [];
+        const remoteList = val ? Object.values(val) : [];
+        if (remoteList.length) {
+          const byKey = new Map();
+          [...customQuestions, ...remoteList].forEach(q => {
+            if (!q || !q.title) return;
+            const key = `${(q.category || 'Importerade').toLowerCase()}::${q.title.toLowerCase()}`;
+            if (!byKey.has(key)) byKey.set(key, q);
+          });
+          customQuestions = Array.from(byKey.values());
+          saveLocalCustomQuestions(customQuestions);
+        }
         const savedCountEl = document.getElementById('import-saved-count');
         if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
         syncCategorySelect();
         if (role === 'host') renderHostUI();
+      }, err => {
+        console.warn('Kunde inte läsa delat låtbibliotek, använder lokal lagring:', err);
       });
     }
 
@@ -1043,14 +1072,22 @@
         const direct = await loadDeezerTrackPreview(q.deezerTrackId);
         if (direct) return direct;
       }
-      const queries = [q.deezerQuery, q.fallbackQuery, q.title].filter(Boolean);
+
+      const isSwedish = q.category === 'Svenskt';
+      const queries = [q.deezerQuery, q.fallbackQuery].filter(Boolean);
+      if (!isSwedish && q.title) queries.push(q.title);
+
       for (const query of queries) {
         const dz = await loadDeezerPreview(query);
         if (dz) return dz;
       }
-      for (const query of [q.fallbackQuery, q.title].filter(Boolean)) {
-        const it = await loadItunesPreview(query);
-        if (it) return it;
+
+      // Undvik breda iTunes-sökningar på svenska intros/klipp som lätt ger felträffar
+      if (!isSwedish) {
+        for (const query of [q.fallbackQuery, q.title].filter(Boolean)) {
+          const it = await loadItunesPreview(query);
+          if (it) return it;
+        }
       }
       return '';
     }
@@ -1175,6 +1212,16 @@
       });
     }
 
+    async function fetchWithTimeout(url, timeoutMs = 2500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     function loadDeezerTrackYear(trackId) {
       if (!trackId) return Promise.resolve(null);
       return new Promise(resolve => {
@@ -1189,13 +1236,14 @@
           resolve(yr);
         };
         window[cbName] = data => {
-          const yr = Number((data?.release_date || '').slice(0, 4));
+          const rawDate = data?.release_date || data?.album?.release_date || '';
+          const yr = Number(rawDate.slice(0, 4));
           finish(yr >= 1920 && yr <= 2030 ? yr : null);
         };
         s.onerror = () => finish(null);
         s.src = `https://api.deezer.com/track/${encodeURIComponent(trackId)}?output=jsonp&callback=${cbName}`;
         document.body.appendChild(s);
-        setTimeout(() => finish(null), 4500);
+        setTimeout(() => finish(null), 3500);
       });
     }
 
@@ -1204,7 +1252,7 @@
       try {
         const cleanTrack = track.replace(/\s*\(.*?\)/g, '').replace(/\s*-\s*.*remaster.*$/i, '').trim();
         const q = `artist:"${artist}" AND recording:"${cleanTrack}"`;
-        const res = await fetch(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=5`);
+        const res = await fetchWithTimeout(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=5`, 2500);
         if (!res.ok) return null;
         const data = await res.json();
         let earliest = null;
@@ -1220,54 +1268,63 @@
       }
     }
 
-    // Slår upp originalårtal via iTunes (väljer tidigaste matchande utgivningsår för att undvika samlingsalbum & Remaster-årtal)
-    // med fallback till MusicBrainz & Deezer så att även stora spellistor (80+ låtar) alltid får årtal.
+    // Slår upp originalårtal via iTunes med snabb timeout och automatisk växling till Deezer vid stora listor
     async function lookupOriginalSongMeta(rawQuery, artistHint = '', trackHint = '', deezerTrackId = null) {
-      try {
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(rawQuery)}&entity=song&limit=15`);
-        if (res.ok) {
-          const data = await res.json();
-          const items = data?.results || [];
-          if (items.length) {
-            const first = items[0];
-            const baseArtist = (artistHint || first.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
-            const baseTrack = (trackHint || first.trackName || '')
-              .toLowerCase()
-              .replace(/\s*[\(\[].*?[\)\]]/g, '')
-              .replace(/\s*[-–].*remaster.*$/i, '')
-              .trim();
+      if (Date.now() >= itunesSkipUntil) {
+        try {
+          const res = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encodeURIComponent(rawQuery)}&entity=song&limit=12`, 2400);
+          if (res.ok) {
+            itunesFailStreak = 0;
+            const data = await res.json();
+            const items = data?.results || [];
+            if (items.length) {
+              const first = items[0];
+              const baseArtist = (artistHint || first.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+              const baseTrack = (trackHint || first.trackName || '')
+                .toLowerCase()
+                .replace(/\s*[\(\[].*?[\)\]]/g, '')
+                .replace(/\s*[-–].*remaster.*$/i, '')
+                .trim();
 
-            let earliestYear = null;
-            for (const item of items) {
-              const yr = Number((item.releaseDate || '').slice(0, 4));
-              if (!yr || yr < 1920 || yr > 2030) continue;
-              const a = (item.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
-              const t = (item.trackName || '').toLowerCase();
-              const artistMatches = !baseArtist || a.includes(baseArtist.slice(0, 5)) || baseArtist.includes(a.slice(0, 5));
-              const trackMatches = !baseTrack || t.includes(baseTrack.slice(0, 5));
-              if (artistMatches && trackMatches) {
-                if (!earliestYear || yr < earliestYear) earliestYear = yr;
+              let earliestYear = null;
+              for (const item of items) {
+                const yr = Number((item.releaseDate || '').slice(0, 4));
+                if (!yr || yr < 1920 || yr > 2030) continue;
+                const a = (item.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+                const t = (item.trackName || '').toLowerCase();
+                const artistMatches = !baseArtist || a.includes(baseArtist.slice(0, 5)) || baseArtist.includes(a.slice(0, 5));
+                const trackMatches = !baseTrack || t.includes(baseTrack.slice(0, 5));
+                if (artistMatches && trackMatches) {
+                  if (!earliestYear || yr < earliestYear) earliestYear = yr;
+                }
+              }
+              if (!earliestYear) {
+                const fallbackYr = Number((first.releaseDate || '').slice(0, 4));
+                if (fallbackYr >= 1920 && fallbackYr <= 2030) earliestYear = fallbackYr;
+              }
+              if (earliestYear) {
+                const cleanTrack = (trackHint || first.trackName || '').replace(/\s*[-–(].*remaster.*$/i, '').trim() || first.trackName;
+                const cleanArtist = artistHint || first.artistName;
+                return {
+                  year: earliestYear,
+                  artist: cleanArtist,
+                  track: cleanTrack,
+                  title: `${cleanArtist} – ${cleanTrack}`
+                };
               }
             }
-            if (!earliestYear) {
-              const fallbackYr = Number((first.releaseDate || '').slice(0, 4));
-              if (fallbackYr >= 1920 && fallbackYr <= 2030) earliestYear = fallbackYr;
-            }
-            if (earliestYear) {
-              const cleanTrack = (trackHint || first.trackName || '').replace(/\s*[-–(].*remaster.*$/i, '').trim() || first.trackName;
-              const cleanArtist = artistHint || first.artistName;
-              return {
-                year: earliestYear,
-                artist: cleanArtist,
-                track: cleanTrack,
-                title: `${cleanArtist} – ${cleanTrack}`
-              };
-            }
+          } else {
+            itunesFailStreak++;
           }
+        } catch (e) {
+          itunesFailStreak++;
         }
-      } catch (e) {}
+        if (itunesFailStreak >= 3) {
+          itunesSkipUntil = Date.now() + 25000;
+        }
+      }
 
-      // Fallback om iTunes inte hittade eller tillfälligt bromsar vid stor import
+      // Snabb fallback via Deezer (och MusicBrainz om Deezer-ID saknas)
       let fallbackYear = null;
       if (deezerTrackId) {
         fallbackYear = await loadDeezerTrackYear(deezerTrackId);
@@ -1305,84 +1362,87 @@
 
       const added = [];
       let completed = 0;
-      const BATCH_SIZE = 3;
+      const BATCH_SIZE = 5;
 
-      for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
-        const slice = candidates.slice(i, i + BATCH_SIZE);
-        const batchResults = await Promise.all(slice.map(async c => {
-          let year = c.year;
-          let artist = c.artist || '';
-          let track = c.track || '';
-          let title = c.title || (artist && track ? `${artist} – ${track}` : c.query);
+      try {
+        prog.textContent = `Importerar till "${categoryName}" (0/${candidates.length})...`;
 
-          if (!year) {
-            const cleanTrackForSearch = track.replace(/\s*\(.*?\)/g, '').trim() || track;
-            const searchStr = (artist && cleanTrackForSearch) ? `${artist} ${cleanTrackForSearch}` : c.query;
-            const meta = await lookupOriginalSongMeta(searchStr, artist, track, c.deezerId);
-            if (!meta) return null;
-            year = meta.year;
-            artist = artist || meta.artist;
-            track = track || meta.track;
-            title = (artist && track) ? `${artist} – ${track}` : meta.title;
+        for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+          const slice = candidates.slice(i, i + BATCH_SIZE);
+          const batchResults = await Promise.all(slice.map(async c => {
+            let year = c.year;
+            let artist = c.artist || '';
+            let track = c.track || '';
+            let title = c.title || (artist && track ? `${artist} – ${track}` : c.query);
+
+            if (!year) {
+              const cleanTrackForSearch = track.replace(/\s*\(.*?\)/g, '').trim() || track;
+              const searchStr = (artist && cleanTrackForSearch) ? `${artist} ${cleanTrackForSearch}` : c.query;
+              const meta = await lookupOriginalSongMeta(searchStr, artist, track, c.deezerId);
+              if (!meta) return null;
+              year = meta.year;
+              artist = artist || meta.artist;
+              track = track || meta.track;
+              title = (artist && track) ? `${artist} – ${track}` : meta.title;
+            }
+
+            return {
+              year,
+              title,
+              artist,
+              track,
+              deezerId: c.deezerId || null,
+              query: c.query
+            };
+          }));
+
+          for (const res of batchResults) {
+            completed++;
+            if (!res) continue;
+            const normTitle = res.title.toLowerCase();
+            if (existingTitles.has(normTitle)) continue;
+            existingTitles.add(normTitle);
+
+            const id = 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            const cleanTrack = res.track.replace(/\s*\(.*?\)/g, '').trim() || res.track;
+            const dzQuery = (res.artist && cleanTrack) ? `artist:"${res.artist}" track:"${cleanTrack}"` : '';
+            added.push({
+              id,
+              year: res.year,
+              title: res.title,
+              category: categoryName,
+              deezerTrackId: res.deezerId || null,
+              deezerQuery: dzQuery,
+              fallbackQuery: `${res.artist} ${cleanTrack}`.trim() || res.query,
+              audio: '',
+              start: 0,
+              end: 30
+            });
           }
 
-          return {
-            year,
-            title,
-            artist,
-            track,
-            deezerId: c.deezerId || null,
-            query: c.query
-          };
-        }));
-
-        for (const res of batchResults) {
-          completed++;
-          if (!res) continue;
-          const normTitle = res.title.toLowerCase();
-          if (existingTitles.has(normTitle)) continue;
-          existingTitles.add(normTitle);
-
-          const id = 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-          const cleanTrack = res.track.replace(/\s*\(.*?\)/g, '').trim() || res.track;
-          const dzQuery = (res.artist && cleanTrack) ? `artist:"${res.artist}" track:"${cleanTrack}"` : '';
-          added.push({
-            id,
-            year: res.year,
-            title: res.title,
-            category: categoryName,
-            deezerTrackId: res.deezerId || null,
-            deezerQuery: dzQuery,
-            fallbackQuery: `${res.artist} ${cleanTrack}`.trim() || res.query,
-            audio: '',
-            start: 0,
-            end: 30
-          });
+          prog.textContent = `Importerar till "${categoryName}" (${Math.min(completed, candidates.length)}/${candidates.length})...`;
+          if (i + BATCH_SIZE < candidates.length) {
+            await new Promise(r => setTimeout(r, 80));
+          }
         }
-
-        prog.textContent = `Importerar till "${categoryName}" (${Math.min(completed, candidates.length)}/${candidates.length})...`;
-        if (i + BATCH_SIZE < candidates.length) {
-          await new Promise(r => setTimeout(r, 180));
-        }
+      } finally {
+        importBusy = false;
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+        prog.classList.add('hidden');
       }
 
-      importBusy = false;
-      btn.disabled = false;
-      btn.classList.remove('opacity-60');
-      prog.classList.add('hidden');
-
       if (!added.length) {
-        showToast('Inga nya låtar att lägga till (eller så saknades årtal).', 'error');
+        showToast('Inga nya låtar att lägga till (eller så fanns listan redan).', 'error');
         return;
       }
 
-      if (db) {
-        const updates = {};
-        added.forEach(q => { updates[q.id] = q; });
-        await db.ref('customQuestions').update(updates);
-      } else {
-        customQuestions = [...customQuestions, ...added];
-      }
+      // Spara alltid direkt lokalt så att det fungerar omedelbart även om Firebase blockerar
+      customQuestions = [...customQuestions, ...added];
+      saveLocalCustomQuestions(customQuestions);
+
+      const savedCountEl = document.getElementById('import-saved-count');
+      if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
 
       document.getElementById('import-input').value = '';
       hostState.category = categoryName;
@@ -1391,6 +1451,15 @@
       renderHostUI();
       closeImportModal();
       showToast(`La till ${added.length} låtar i "${categoryName}"!`, 'success');
+
+      // Synka i bakgrunden under rooms/__library utan att låsa gränssnittet
+      if (db) {
+        const updates = {};
+        added.forEach(q => { updates[q.id] = q; });
+        db.ref('rooms/__library/customQuestions').update(updates).catch(err => {
+          console.warn('Sparade lokalt (Firebase-synk ej tillåten):', err);
+        });
+      }
     }
 
     window.importDeezerPlaylistById = async (playlistId, fallbackTitle = 'Importerade') => {
@@ -1518,9 +1587,12 @@
         showToast('Det finns inga importerade låtar att rensa.', 'info');
         return;
       }
-      askConfirm('Rensa importerade låtar?', `Tar bort alla ${customQuestions.length} importerade låtar.`, async () => {
-        if (db) await db.ref('customQuestions').remove();
+      askConfirm('Rensa importerade låtar?', `Tar bort alla ${customQuestions.length} importerade låtar.`, () => {
         customQuestions = [];
+        saveLocalCustomQuestions([]);
+        if (db) {
+          db.ref('rooms/__library/customQuestions').remove().catch(() => {});
+        }
         syncCategorySelect();
         document.getElementById('import-saved-count').textContent = '0 importerade låtar';
         renderHostUI();
@@ -1632,6 +1704,33 @@
         showPodium: hostState.showPodium,
         playing: hostState.playing,
         usedIds: hostState.usedIds || []
+      }).catch(err => {
+        console.error('Firebase pushHostMeta error:', err);
+        showToast('Databasfel vid uppdatering (' + (err?.code || 'okänt fel') + ')', 'error');
+      });
+    }
+
+    // Används vid start av ny runda, ångra eller full synk
+    function pushFullHostState() {
+      if (!roomRef) return;
+      roomRef.update({
+        mode: hostState.mode,
+        category: hostState.category,
+        roundId: hostState.roundId,
+        scoredRoundId: hostState.scoredRoundId || 0,
+        currentQ: hostState.currentQ || null,
+        showAnswer: hostState.showAnswer,
+        showPodium: hostState.showPodium,
+        playing: hostState.playing,
+        usedIds: hostState.usedIds || [],
+        buzzerWinner: hostState.buzzerWinner || null,
+        guesses: hostState.guesses || null,
+        placements: hostState.placements || null,
+        roundResults: hostState.roundResults || null,
+        players: hostState.players || {}
+      }).catch(err => {
+        console.error('Firebase pushFullHostState error:', err);
+        showToast('Kunde inte spara rummet i databasen (' + (err?.code || 'okänt fel') + ')', 'error');
       });
     }
 
@@ -2004,30 +2103,63 @@
     // =========================================================
     // PLAYER LOGIC
     // =========================================================
+    async function checkRoomExists(code, timeoutMs = 3000) {
+      if (!db) return { ok: true };
+      try {
+        const result = await Promise.race([
+          db.ref('rooms/' + code).once('value').then(snap => ({
+            done: true,
+            exists: snap.exists()
+          })),
+          new Promise(resolve => setTimeout(() => resolve({ done: false, timedOut: true }), timeoutMs))
+        ]);
+        if (result.timedOut) return { ok: true, timedOut: true };
+        return result.exists ? { ok: true } : { ok: false, reason: 'not_found' };
+      } catch (err) {
+        console.error('Firebase room check error:', err);
+        return { ok: false, reason: 'error', code: err?.code || err?.message };
+      }
+    }
+
     async function joinAsPlayer() {
-      const code = document.getElementById('join-room').value.trim().toUpperCase();
+      const code = document.getElementById('join-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       const name = document.getElementById('join-name').value.trim();
       if (!code || !name) {
         showToast('Fyll i både rumskod och lagnamn!', 'error');
         return;
       }
 
-      if (db) {
-        try {
-          const snap = await db.ref('rooms/' + code).once('value');
-          if (!snap.exists() || !snap.val()?.mode) {
-            showToast(`Hittade inget aktivt rum med kod ${code}`, 'error');
-            return;
-          }
-        } catch (e) {}
+      const btn = document.getElementById('btn-join-game');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Ansluter...';
+        btn.classList.add('opacity-70');
       }
 
-      roomCode = code;
-      playerName = name;
-      playerAvatar = selectedAvatar;
-      localStorage.setItem('oq_name', playerName);
-      localStorage.setItem('oq_avatar', playerAvatar);
-      connectPlayerRoom();
+      try {
+        const check = await checkRoomExists(code, 3000);
+        if (!check.ok) {
+          if (check.reason === 'error') {
+            showToast('Kunde inte nå databasen (' + (check.code || 'fel') + ')', 'error');
+          } else {
+            showToast(`Hittade inget aktivt rum med kod ${code}`, 'error');
+          }
+          return;
+        }
+
+        roomCode = code;
+        playerName = name;
+        playerAvatar = selectedAvatar;
+        localStorage.setItem('oq_name', playerName);
+        localStorage.setItem('oq_avatar', playerAvatar);
+        connectPlayerRoom();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Gå med i spelet →';
+          btn.classList.remove('opacity-70');
+        }
+      }
     }
 
     function connectPlayerRoom() {
@@ -2054,10 +2186,18 @@
             bonus: 0,
             streak: 0,
             timeline: []
+          }).catch(err => {
+            console.error('Player register error:', err);
+            showToast('Kunde inte registrera laget (' + (err?.code || 'fel') + ')', 'error');
           });
         } else {
-          pRef.update({ name: playerName, avatar: playerAvatar });
+          pRef.update({ name: playerName, avatar: playerAvatar }).catch(err => {
+            console.error('Player update error:', err);
+          });
         }
+      }, err => {
+        console.error('Player read error:', err);
+        showToast('Kunde inte läsa rummet (' + (err?.code || 'fel') + ')', 'error');
       });
 
       roomRef.on('value', snap => {
@@ -2074,6 +2214,9 @@
           }
         }
         renderPlayerUI();
+      }, err => {
+        console.error('Room listener error:', err);
+        showToast('Anslutningsfel mot rummet (' + (err?.code || 'fel') + ')', 'error');
       });
     }
 
@@ -2114,20 +2257,20 @@
     }
     async function savePlayerSettings() {
       const newName = document.getElementById('edit-name').value.trim();
-      const newRoom = document.getElementById('edit-room').value.trim().toUpperCase();
+      const newRoom = document.getElementById('edit-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!newName || !newRoom) {
         showToast('Lagnamn och rumskod får inte vara tomma.', 'error');
         return;
       }
 
-      if (newRoom !== roomCode && db) {
-        try {
-          const snap = await db.ref('rooms/' + newRoom).once('value');
-          if (!snap.exists() || !snap.val()?.mode) {
-            showToast(`Hittade inget aktivt rum med kod ${newRoom}`, 'error');
-            return;
-          }
-        } catch (e) {}
+      if (newRoom !== roomCode) {
+        const check = await checkRoomExists(newRoom, 3000);
+        if (!check.ok) {
+          showToast(check.reason === 'error'
+            ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
+            : `Hittade inget aktivt rum med kod ${newRoom}`, 'error');
+          return;
+        }
       }
 
       playerName = newName;
@@ -2302,19 +2445,17 @@
     // TV VIEW
     // =========================================================
     async function openTvFromLanding() {
-      const code = document.getElementById('tv-room-input').value.trim().toUpperCase();
+      const code = document.getElementById('tv-room-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!code) {
         showToast('Skriv in rumskoden först!', 'error');
         return;
       }
-      if (db) {
-        try {
-          const snap = await db.ref('rooms/' + code).once('value');
-          if (!snap.exists() || !snap.val()?.mode) {
-            showToast(`Hittade inget aktivt rum med kod ${code}`, 'error');
-            return;
-          }
-        } catch (e) {}
+      const check = await checkRoomExists(code, 3000);
+      if (!check.ok) {
+        showToast(check.reason === 'error'
+          ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
+          : `Hittade inget aktivt rum med kod ${code}`, 'error');
+        return;
       }
       openTvMode(code);
     }
