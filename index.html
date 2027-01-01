@@ -642,7 +642,7 @@
     // FIREBASE CONFIG
     // =========================================================
     const firebaseConfig = {
-      databaseURL: "https://olequizet-default-rtdb.europe-west1.firebasedatabase.app"
+      databaseURL: "https://quizappen-8f142-default-rtdb.europe-west1.firebasedatabase.app"
     };
     let db = null;
     let firebaseInitError = '';
@@ -1968,54 +1968,6 @@
           return;
         }
 
-        localStorage.setItem('oq_last_host_room', roomCode);
-        hostRoomStatus = 'live';
-        isFirebaseOnline = true;
-        attachHostRoomListener();
-        updateConnectionIndicators();
-        renderHostUI();
-        showToast(`🟢 Rum ${roomCode} är live!`, 'success');
-      } catch (err) {
-        console.error('Create room error:', err);
-        hostRoomStatus = 'error';
-        const code = err?.code || err?.message || 'okänt fel';
-        hostServerErrorMsg = `Kunde inte skapa rum (${code})`;
-        showHostDbError(`⚠️ Databasfel (${code}). Kontrollera att dina Firebase Realtime Database-regler tillåter skrivning.`);
-        updateConnectionIndicators();
-      }
-    }
-
-    async function reconnectExistingHostRoom(existingCode) {
-      if (!db) {
-        hostRoomStatus = 'error';
-        hostServerErrorMsg = 'Firebase kunde inte startas';
-        updateConnectionIndicators();
-        return;
-      }
-
-      hostRoomStatus = 'connecting';
-      hostServerErrorMsg = '';
-      showHostDbError('');
-      updateConnectionIndicators();
-
-      if (roomRef) roomRef.off();
-      roomRef = db.ref('rooms/' + existingCode);
-
-      try {
-        const res = await Promise.race([
-          roomRef.once('value').then(snap => ({ ok: true, exists: snap.exists(), val: snap.val() })),
-          new Promise(resolve => setTimeout(() => resolve({ ok: false, timedOut: true }), 7000))
-        ]);
-
-        if (role !== 'host') return;
-
-        if (!res.ok) {
-          hostRoomStatus = 'error';
-          hostServerErrorMsg = 'Servern svarade inte i tid vid återanslutning.';
-          updateConnectionIndicators();
-          return;
-        }
-
         if (!res.exists || !res.val) {
           localStorage.removeItem('oq_last_host_room');
           updateResumeHostButton();
@@ -2045,25 +1997,25 @@
     }
 
     function retryHostRoomConnection() {
-      if (role !== 'host') return;
-      if (hostResumingMode) {
+      if (hostResumingMode && roomCode) {
         reconnectExistingHostRoom(roomCode);
       } else {
         createHostRoomOnServer();
       }
     }
 
-    function startAsHost(resumeCode = '') {
+    function startAsHost(existingCode = null) {
       role = 'host';
-      hostResumingMode = !!resumeCode;
-      roomCode = resumeCode ? resumeCode.trim().toUpperCase() : generateRoomCode();
+      hostResumingMode = !!existingCode;
+      roomCode = existingCode || generateRoomCode();
       hostState = createInitialHostState();
       prevHostSnapshot = null;
       hostRoomStatus = 'connecting';
       hostServerErrorMsg = '';
-      showHostDbError('');
+
       document.getElementById('btn-host-undo').classList.add('hidden');
       document.getElementById('host-status').textContent = 'Ingen låt vald än';
+      showHostDbError('');
 
       try {
         const savedUsed = JSON.parse(localStorage.getItem('oq_used_ids') || '[]');
@@ -2077,13 +2029,14 @@
       updateConnectionIndicators();
       renderHostUI();
 
-      if (hostResumingMode) {
-        reconnectExistingHostRoom(roomCode);
+      if (existingCode) {
+        reconnectExistingHostRoom(existingCode);
       } else {
         createHostRoomOnServer();
       }
     }
 
+    // Uppdaterar ENDAST värdens metadata så att inkommande lag/svar aldrig skrivs över
     function pushHostMeta() {
       if (!roomRef || hostRoomStatus !== 'live') return;
       roomRef.update({
@@ -2098,10 +2051,34 @@
         usedIds: hostState.usedIds || []
       }).catch(err => {
         console.error('Firebase pushHostMeta error:', err);
-        showHostDbError(`⚠️ Kunde inte uppdatera rummet (${err?.code || 'fel'}).`);
+        showHostDbError(`⚠️ Kunde inte spara ändring i databasen (${err?.code || 'fel'}).`);
       });
     }
 
+    // Används vid start av ny runda (rör inte players så att nyanlända lag aldrig försvinner)
+    function pushNewRoundState() {
+      if (!roomRef || hostRoomStatus !== 'live') return;
+      roomRef.update({
+        mode: hostState.mode,
+        category: hostState.category,
+        roundId: hostState.roundId,
+        scoredRoundId: hostState.scoredRoundId || 0,
+        currentQ: hostState.currentQ || null,
+        showAnswer: hostState.showAnswer,
+        showPodium: hostState.showPodium,
+        playing: hostState.playing,
+        usedIds: hostState.usedIds || [],
+        buzzerWinner: null,
+        guesses: null,
+        placements: null,
+        roundResults: null
+      }).catch(err => {
+        console.error('Firebase pushNewRoundState error:', err);
+        showHostDbError(`⚠️ Kunde inte spara ny fråga (${err?.code || 'fel'}).`);
+      });
+    }
+
+    // Används vid Ångra eller full synk inklusive players
     function pushFullHostState() {
       if (!roomRef || hostRoomStatus !== 'live') return;
       roomRef.update({
@@ -2121,30 +2098,7 @@
         players: hostState.players || {}
       }).catch(err => {
         console.error('Firebase pushFullHostState error:', err);
-        showHostDbError(`⚠️ Kunde inte spara rummet (${err?.code || 'fel'}).`);
-      });
-    }
-
-    // Skriver INTE över players så att lag som precis anslutit aldrig raderas vid rundbyte
-    function pushNewRoundState() {
-      if (!roomRef || hostRoomStatus !== 'live') return;
-      roomRef.update({
-        mode: hostState.mode,
-        category: hostState.category,
-        roundId: hostState.roundId,
-        scoredRoundId: hostState.scoredRoundId || 0,
-        currentQ: hostState.currentQ || null,
-        showAnswer: hostState.showAnswer,
-        showPodium: hostState.showPodium,
-        playing: hostState.playing,
-        usedIds: hostState.usedIds || [],
-        buzzerWinner: null,
-        guesses: null,
-        placements: null,
-        roundResults: null
-      }).catch(err => {
-        console.error('Firebase pushNewRoundState error:', err);
-        showHostDbError(`⚠️ Kunde inte uppdatera runda (${err?.code || 'fel'}).`);
+        showHostDbError(`⚠️ Kunde inte synka rummet (${err?.code || 'fel'}).`);
       });
     }
 
@@ -2163,36 +2117,26 @@
     }
 
     function hostOpenTv() {
-      if (hostRoomStatus !== 'live') return;
+      if (hostRoomStatus !== 'live') {
+        showToast('Vänta tills rummet är live på servern först.', 'error');
+        return;
+      }
       const url = `${window.location.origin}${window.location.pathname}?tv=${roomCode}`;
       window.open(url, '_blank');
     }
 
     function hostCopyLink() {
-      if (hostRoomStatus !== 'live') return;
+      if (hostRoomStatus !== 'live') {
+        showToast('Vänta tills rummet är live på servern först.', 'error');
+        return;
+      }
       const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(url)
           .then(() => showToast('Spelarlänk kopierad!', 'success'))
-          .catch(() => fallbackCopyText(url));
+          .catch(() => showToast(url, 'info'));
       } else {
-        fallbackCopyText(url);
-      }
-    }
-
-    function fallbackCopyText(text) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        showToast('Spelarlänk kopierad!', 'success');
-      } catch (e) {
-        showToast(text, 'info');
+        showToast(url, 'info');
       }
     }
 
@@ -2220,10 +2164,6 @@
     }
 
     async function hostNextQuestion() {
-      if (hostRoomStatus !== 'live') {
-        showToast('Vänta tills rummet är live på servern först!', 'error');
-        return;
-      }
       const pool = getFilteredQuestions();
       const usedSet = new Set(hostState.usedIds || []);
       const avail = pool.filter(q => !usedSet.has(q.id));
@@ -2345,7 +2285,7 @@
       if (!hostState.currentQ) return;
       hostState.showAnswer = !hostState.showAnswer;
 
-      // Rätta bara rundan EN gång så att poäng/kort aldrig dubbleras
+      // Rätta bara rundan EN gång så att poäng/kort aldrig dubbleras om man döljer & visar igen
       if (hostState.showAnswer && hostState.scoredRoundId !== hostState.roundId) {
         const q = hostState.currentQ;
         const qYear = Number(q.year);
@@ -2477,7 +2417,7 @@
       const players = Object.entries(hostState.players || {});
       document.getElementById('host-player-count').textContent = `${players.length} lag`;
 
-      // Anslutna lag direkt under rumskoden
+      // Anslutna lag-sektionen högst upp i admin-vyn
       const joinedBadge = document.getElementById('host-joined-badge');
       const joinedList = document.getElementById('host-joined-list');
       if (joinedBadge && joinedList) {
@@ -2488,13 +2428,13 @@
           joinedList.innerHTML = players.map(([, p]) => {
             const hasRef = (p.timeline || []).length > 0;
             const refTag = hostState.mode === 'timeline'
-              ? (hasRef ? '<span class="text-[10px] text-emerald-300 ml-0.5">🎴</span>' : '<span class="text-[10px] text-amber-300 ml-0.5">⏳</span>')
+              ? (hasRef ? '<span class="text-[10px] text-emerald-300 font-bold">✓</span>' : '<span class="text-[10px] text-amber-300 font-bold">🎴</span>')
               : '';
             return `
-              <span class="inline-flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-400/35 text-emerald-100 px-2.5 py-1 rounded-full text-xs font-bold">
+              <span class="inline-flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-400/35 text-emerald-100 font-bold px-2.5 py-1 rounded-xl text-xs">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 <span>${escapeHtml(p.avatar || '🎧')}</span>
-                <span>${escapeHtml(p.name)}</span>
+                <span class="max-w-[140px] truncate">${escapeHtml(p.name)}</span>
                 ${refTag}
               </span>
             `;
@@ -2560,10 +2500,6 @@
         banner.classList.add('bg-emerald-500/15', 'border-emerald-400/40', 'text-emerald-200');
         txt.textContent = `🟢 Ansluten till rum ${roomCode}`;
         retry.classList.add('hidden');
-      } else if (playerJoinedConfirmed) {
-        banner.classList.add('bg-amber-500/15', 'border-amber-400/40', 'text-amber-200');
-        txt.textContent = `🟡 Återansluter till rum ${roomCode}...`;
-        retry.classList.add('hidden');
       } else {
         banner.classList.add('bg-amber-500/15', 'border-amber-400/40', 'text-amber-200');
         txt.textContent = `🟡 Ansluter till rum ${roomCode}...`;
@@ -2573,51 +2509,82 @@
 
     function generateReferenceChoices() {
       const pool = getAllQuestions().filter(q => q && q.year && q.title);
-      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
-      const picked = [];
-      const usedYears = new Set();
+      const usedSet = new Set(hostState.usedIds || []);
+      let avail = pool.filter(q => !usedSet.has(q.id));
+      if (avail.length < 3) avail = pool;
+
+      const shuffled = avail.slice().sort(() => Math.random() - 0.5);
+      const chosen = [];
+      const seenYears = new Set();
       for (const q of shuffled) {
-        const y = Number(q.year);
-        if (usedYears.has(y)) continue;
-        usedYears.add(y);
-        picked.push({ id: q.id, year: y, title: q.title });
-        if (picked.length >= 3) break;
+        if (!seenYears.has(Number(q.year))) {
+          seenYears.add(Number(q.year));
+          chosen.push({ id: q.id, year: Number(q.year), title: q.title });
+        }
+        if (chosen.length === 3) break;
       }
-      refCardChoices = picked.sort((a, b) => a.year - b.year);
+      refCardChoices = chosen;
     }
 
     function rerollReferenceCards() {
       generateReferenceChoices();
-      vibrate(25);
-      renderPlayerUI();
+      renderReferenceCardOptions();
     }
 
-    window.playerPickReferenceCard = idx => {
-      const chosen = refCardChoices[idx];
-      if (!chosen || !roomRef) return;
-      vibrate(45);
+    function renderReferenceCardOptions() {
+      const box = document.getElementById('p-ref-options');
+      if (!box) return;
+      if (!refCardChoices.length) generateReferenceChoices();
+      box.innerHTML = refCardChoices.map((c, idx) => `
+        <button type="button" onclick="selectReferenceCard(${idx})"
+          class="btn-press w-full bg-slate-900/90 hover:bg-slate-800 border border-amber-400/40 rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
+            <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Tryck för att välja som startkort</div>
+          </div>
+          <span class="shrink-0 bg-amber-400 text-slate-950 font-black text-sm px-3 py-1 rounded-xl">${escapeHtml(c.year)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.selectReferenceCard = idx => {
+      const card = refCardChoices[idx];
+      if (!card || !roomRef) return;
+      vibrate(40);
       playSfx('right');
-      const card = { id: chosen.id, year: Number(chosen.year), title: chosen.title };
+      const startTimeline = [{ id: card.id, year: Number(card.year), title: card.title }];
 
-      // Uppdatera lokalt direkt för blixtsnabb respons
       if (!hostState.players[playerId]) {
-        hostState.players[playerId] = { name: playerName, avatar: playerAvatar, score: 0, bonus: 0, streak: 0, timeline: [card] };
+        hostState.players[playerId] = {
+          name: playerName,
+          avatar: playerAvatar,
+          score: 0,
+          bonus: 0,
+          streak: 0,
+          timeline: startTimeline
+        };
       } else {
-        hostState.players[playerId].timeline = [card];
+        hostState.players[playerId].timeline = startTimeline;
       }
-      renderPlayerUI();
 
-      roomRef.child(`players/${playerId}/timeline`).set([card]).then(() => {
+      roomRef.child(`players/${playerId}`).update({
+        name: playerName,
+        avatar: playerAvatar,
+        timeline: startTimeline
+      }).then(() => {
         showToast(`Startkort valt: ${card.year}!`, 'success');
       }).catch(err => {
-        console.error('Pick ref card error:', err);
+        console.error('Save ref card error:', err);
         showToast('Kunde inte spara referenskort (' + (err?.code || 'fel') + ')', 'error');
       });
+
+      renderPlayerUI();
     };
-    async function checkRoomExists(code, timeoutMs = 8000) {
+
+    async function checkRoomExists(code, timeoutMs = 4500) {
       if (!db) return { ok: false, reason: 'error', code: firebaseInitError || 'Firebase ej laddat' };
       try {
-        db.goOnline();
+        try { db.goOnline(); } catch (e) {}
         const result = await Promise.race([
           db.ref('rooms/' + code).once('value').then(snap => ({
             done: true,
@@ -2649,7 +2616,7 @@
       }
 
       try {
-        const check = await checkRoomExists(code, 5000);
+        const check = await checkRoomExists(code, 4500);
         if (!check.ok) {
           if (check.reason === 'error') {
             showToast('Kunde inte nå databasen (' + (check.code || 'fel') + ')', 'error');
@@ -2680,7 +2647,7 @@
       lastShownPodium = false;
       playerJoinedConfirmed = false;
       playerConnError = '';
-      if (!refCardChoices.length) generateReferenceChoices();
+      refCardChoices = [];
 
       showView('view-player');
       requestWakeLock();
@@ -2691,59 +2658,63 @@
       renderPlayerUI();
 
       if (!db) {
-        playerConnError = 'Databasen kunde inte laddas';
+        playerConnError = 'Firebase kunde inte startas';
         renderPlayerConnectionBanner();
         return;
       }
 
+      try { db.goOnline(); } catch (e) {}
       if (roomRef) roomRef.off();
       roomRef = db.ref('rooms/' + roomCode);
 
       const pRef = roomRef.child('players/' + playerId);
-      pRef.once('value', snap => {
-        const writeOp = !snap.exists()
-          ? pRef.set({
-              name: playerName,
-              avatar: playerAvatar,
-              score: 0,
-              bonus: 0,
-              streak: 0,
-              timeline: []
-            })
-          : pRef.update({ name: playerName, avatar: playerAvatar });
+      const registerSelf = () => {
+        pRef.once('value', snap => {
+          const writePromise = !snap.exists()
+            ? pRef.set({
+                name: playerName,
+                avatar: playerAvatar,
+                score: 0,
+                bonus: 0,
+                streak: 0,
+                timeline: []
+              })
+            : pRef.update({ name: playerName, avatar: playerAvatar });
 
-        writeOp.then(() => {
-          playerJoinedConfirmed = true;
-          playerConnError = '';
-          isFirebaseOnline = true;
+          writePromise.then(() => {
+            playerJoinedConfirmed = true;
+            playerConnError = '';
+            renderPlayerConnectionBanner();
+            showToast(`🟢 Ansluten till rum ${roomCode}!`, 'success');
+          }).catch(err => {
+            console.error('Player register error:', err);
+            playerConnError = `Kunde inte gå med (${err?.code || 'fel'})`;
+            renderPlayerConnectionBanner();
+          });
+        }, err => {
+          console.error('Player read error:', err);
+          playerConnError = `Databasfel (${err?.code || 'fel'})`;
           renderPlayerConnectionBanner();
-        }).catch(err => {
-          console.error('Player register error:', err);
-          playerConnError = `Kunde inte gå med (${err?.code || 'fel'})`;
-          renderPlayerConnectionBanner();
-          showToast(playerConnError, 'error');
         });
-      }, err => {
-        console.error('Player read error:', err);
-        playerConnError = `Kunde inte läsa rummet (${err?.code || 'fel'})`;
-        renderPlayerConnectionBanner();
-        showToast(playerConnError, 'error');
-      });
+      };
+
+      registerSelf();
 
       roomRef.on('value', snap => {
         const val = snap.val();
         if (!val) {
-          playerConnError = `Rum ${roomCode} hittades inte`;
+          playerConnError = `Rummet ${roomCode} hittades inte längre.`;
+          playerJoinedConfirmed = false;
           renderPlayerConnectionBanner();
           return;
         }
-        playerJoinedConfirmed = true;
-        playerConnError = '';
-        isFirebaseOnline = true;
-        renderPlayerConnectionBanner();
-
         const prevShow = hostState.showAnswer;
         hostState = normalizeRoomSnapshot(val);
+
+        if (hostState.players?.[playerId]) {
+          playerJoinedConfirmed = true;
+          playerConnError = '';
+        }
 
         if (!prevShow && hostState.showAnswer) {
           const r = hostState.roundResults?.[playerId];
@@ -2752,12 +2723,12 @@
             else { playSfx('right'); vibrate(60); }
           }
         }
+        renderPlayerConnectionBanner();
         renderPlayerUI();
       }, err => {
         console.error('Room listener error:', err);
         playerConnError = `Anslutningsfel (${err?.code || 'fel'})`;
         renderPlayerConnectionBanner();
-        showToast(playerConnError, 'error');
       });
     }
 
@@ -2805,7 +2776,7 @@
       }
 
       if (newRoom !== roomCode) {
-        const check = await checkRoomExists(newRoom, 5000);
+        const check = await checkRoomExists(newRoom, 4500);
         if (!check.ok) {
           showToast(check.reason === 'error'
             ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
@@ -2901,7 +2872,9 @@
 
       document.getElementById('p-status-text').textContent = hostState.currentQ
         ? (hostState.showAnswer ? `Facit: ${hostState.currentQ.year} – ${hostState.currentQ.title}` : `Fråga #${hostState.roundId} pågår!`)
-        : 'Väntar på att värden startar...';
+        : (hostState.mode === 'timeline' && tl.length === 0
+            ? 'Välj ditt referenskort nedan medan värden gör sig redo!'
+            : 'Väntar på att värden startar nästa låt...');
 
       // Spellägen
       document.getElementById('p-mode-timeline').classList.toggle('hidden', hostState.mode !== 'timeline');
@@ -2911,28 +2884,15 @@
       const lockedRound = !hostState.currentQ || hostState.showAnswer;
 
       if (hostState.mode === 'timeline') {
-        const refBox = document.getElementById('p-ref-picker');
-        const tlBox = document.getElementById('p-timeline-active');
-
+        const refPicker = document.getElementById('p-ref-picker');
+        const tlActive = document.getElementById('p-timeline-active');
         if (tl.length === 0) {
-          if (!refCardChoices.length) generateReferenceChoices();
-          refBox.classList.remove('hidden');
-          tlBox.classList.add('hidden');
-          document.getElementById('p-ref-options').innerHTML = refCardChoices.map((c, idx) => `
-            <button type="button" onclick="playerPickReferenceCard(${idx})"
-              class="btn-press w-full text-left bg-slate-900/90 hover:bg-slate-800 border border-amber-400/35 rounded-2xl px-3.5 py-3 flex items-center justify-between gap-2 transition">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
-                <div class="text-[10px] text-slate-400 mt-0.5">Tryck för att välja som startkort</div>
-              </div>
-              <span class="shrink-0 text-base font-black text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2.5 py-1 rounded-xl">
-                ${escapeHtml(c.year)}
-              </span>
-            </button>
-          `).join('');
+          refPicker.classList.remove('hidden');
+          tlActive.classList.add('hidden');
+          renderReferenceCardOptions();
         } else {
-          refBox.classList.add('hidden');
-          tlBox.classList.remove('hidden');
+          refPicker.classList.add('hidden');
+          tlActive.classList.remove('hidden');
           const myPl = hostState.placements?.[playerId];
           let html = '';
           for (let i = 0; i <= tl.length; i++) {
@@ -3019,7 +2979,7 @@
         showToast('Skriv in rumskoden först!', 'error');
         return;
       }
-      const check = await checkRoomExists(code, 5000);
+      const check = await checkRoomExists(code, 4500);
       if (!check.ok) {
         showToast(check.reason === 'error'
           ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
@@ -3043,6 +3003,7 @@
       new QRCode(qrEl, { text: joinUrl, width: 110, height: 110 });
 
       if (!db) return;
+      try { db.goOnline(); } catch (e) {}
       if (roomRef) roomRef.off();
       roomRef = db.ref('rooms/' + roomCode);
       roomRef.on('value', snap => {
@@ -3063,6 +3024,7 @@
       role = null;
       document.getElementById('overlay-podium').classList.add('hidden');
       history.replaceState({}, '', window.location.pathname);
+      updateResumeHostButton();
       showView('view-landing');
     }
 
