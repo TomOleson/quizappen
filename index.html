@@ -113,10 +113,18 @@
   <div id="switch-room-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
     <div class="w-full max-w-sm panel rounded-3xl p-5 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 class="font-black text-sm">Byt rum / session</h3>
+        <h3 class="font-black text-sm">Byt namn eller rum</h3>
         <button onclick="closeSwitchRoomModal()" class="px-3 py-1 rounded-lg bg-slate-800 text-xs font-bold">Stäng</button>
       </div>
-      <div class="space-y-2">
+      <div class="space-y-1.5">
+        <p class="text-xs text-slate-400">Ditt / lagets namn:</p>
+        <div class="flex gap-2">
+          <input id="rename-input" type="text" placeholder="Nytt lagnamn" maxlength="24"
+            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold" />
+          <button onclick="playerRename()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">Spara</button>
+        </div>
+      </div>
+      <div class="space-y-2 pt-2 border-t border-slate-800">
         <p class="text-xs text-slate-400">Aktiva rum just nu:</p>
         <div id="active-rooms-modal-list" class="flex flex-wrap gap-2"></div>
       </div>
@@ -525,6 +533,15 @@
           if (starter) hostState.players[ev.id].timeline = [{ year: starter.year, title: starter.title }];
         } else {
           hostState.players[ev.id].name = ev.name || hostState.players[ev.id].name;
+        }
+      } else if (ev.type === 'rename') {
+        if (hostState.players[ev.id] && ev.name) {
+          const newName = String(ev.name).trim().slice(0, 24);
+          hostState.players[ev.id].name = newName;
+          if (hostState.buzzerWinner?.id === ev.id) hostState.buzzerWinner.name = newName;
+          if (hostState.guesses?.[ev.id]) hostState.guesses[ev.id].name = newName;
+          if (hostState.placements?.[ev.id]) hostState.placements[ev.id].name = newName;
+          if (hostState.bonusAnswers?.[ev.id]) hostState.bonusAnswers[ev.id].name = newName;
         }
       } else if (ev.type === 'buzz') {
         if (!hostState.buzzerLocked && !hostState.buzzerWinner) {
@@ -1046,8 +1063,20 @@
     }
 
     function openSwitchRoomModal() {
+      document.getElementById('rename-input').value = playerName || '';
       document.getElementById('switch-room-modal').classList.remove('hidden');
       loadActiveRooms('active-rooms-modal-list');
+    }
+    function playerRename() {
+      const newName = document.getElementById('rename-input').value.trim().slice(0, 24);
+      if (!newName) { toast('Skriv ett giltigt namn!'); return; }
+      playerName = newName;
+      localStorage.setItem('olequiz_name', newName);
+      document.getElementById('p-name-label').textContent = newName;
+      document.getElementById('join-name').value = newName;
+      sendPlayerEvent(playerRoom, { type: 'rename', id: playerId, name: newName });
+      toast(`Namn ändrat till ${newName}!`);
+      closeSwitchRoomModal();
     }
     function closeSwitchRoomModal() {
       document.getElementById('switch-room-modal').classList.add('hidden');
