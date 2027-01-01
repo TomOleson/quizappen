@@ -212,7 +212,11 @@
         <span id="host-used-count" class="text-xs font-bold bg-slate-900/90 border border-slate-700 px-3 py-1.5 rounded-xl text-slate-300">
           0/0 spelade
         </span>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="toggleHostSettingsPanel()" id="btn-host-settings-toggle"
+            class="btn-press bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl">
+            ⚙️ Inställningar
+          </button>
           <button onclick="openImportModal()"
             class="btn-press bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl">
             ➕ Importera låtar
@@ -222,6 +226,29 @@
             ♻️ Återställ spelade
           </button>
         </div>
+      </div>
+
+      <!-- Admin-inställningar (hopfällbar panel) -->
+      <div id="host-settings-panel" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-[10px] font-black uppercase tracking-widest text-amber-400">Admin-inställningar</div>
+
+        <label class="flex items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white">🎵 Ta med musikfrågor</div>
+            <div class="text-[10px] text-slate-400">Inkluderar Hitster / Hits &amp; importerade spellistor</div>
+          </div>
+          <input id="host-include-music" type="checkbox" checked onchange="hostChangeSettings()"
+            class="w-4 h-4 accent-amber-400 shrink-0" />
+        </label>
+
+        <label class="flex items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-white">⭐ Bonuschans (fritext)</div>
+            <div class="text-[10px] text-slate-400">Låt spelare skicka in gissning på artist/låt/film</div>
+          </div>
+          <input id="host-allow-bonus" type="checkbox" checked onchange="hostChangeSettings()"
+            class="w-4 h-4 accent-amber-400 shrink-0" />
+        </label>
       </div>
 
       <!-- Anslutna lag (syns direkt under rumskoden) -->
@@ -720,6 +747,7 @@
     // STATE & CONSTANTS
     // =========================================================
     const AVATARS = ['🎧','🔥','🚀','🦄','🐸','🍕','👑','😎','🎸','⚡','🦊','🎉','🐼','💎','🧠'];
+    const NON_MUSIC_CATEGORIES = new Set(['Svenskt', 'TV-serie', 'Film', 'TV-spel', 'Historia/Viral']);
     let selectedAvatar = AVATARS[0];
     let editAvatar = AVATARS[0];
 
@@ -743,9 +771,13 @@
     let refCardChoices = [];
 
     function createInitialHostState() {
+      const savedIncludeMusic = localStorage.getItem('oq_include_music');
+      const savedAllowBonus = localStorage.getItem('oq_allow_bonus');
       return {
         mode: 'timeline',
         category: 'ALL',
+        includeMusic: savedIncludeMusic === null ? true : savedIncludeMusic === '1',
+        allowBonusText: savedAllowBonus === null ? true : savedAllowBonus === '1',
         roundId: 0,
         scoredRoundId: 0,
         currentQ: null,
@@ -878,6 +910,17 @@
       } else {
         btn.classList.add('hidden');
       }
+    }
+
+    function toggleHostSettingsPanel() {
+      const panel = document.getElementById('host-settings-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+    }
+
+    function isMusicQuestion(q) {
+      if (!q) return false;
+      return !NON_MUSIC_CATEGORIES.has(q.category);
     }
 
     // =========================================================
@@ -1033,15 +1076,23 @@
       const baseSet = new Set(BASE_CATEGORIES.map(c => c.value));
       const customCats = [...new Set(customQuestions.map(q => q.category || 'Importerade'))].filter(c => !baseSet.has(c));
 
-      const options = [
-        BASE_CATEGORIES[0],
-        BASE_CATEGORIES[1],
-        ...customCats.map(c => ({
-          value: c,
-          label: `📥 ${c} (${customQuestions.filter(q => (q.category || 'Importerade') === c).length})`
-        })),
-        ...BASE_CATEGORIES.slice(2)
-      ];
+      const includeMusic = hostState.includeMusic !== false;
+      const allLabel = includeMusic ? 'Alla kategorier' : 'Alla (utan musik)';
+
+      const options = includeMusic
+        ? [
+            { value: 'ALL', label: allLabel },
+            BASE_CATEGORIES[1],
+            ...customCats.map(c => ({
+              value: c,
+              label: `📥 ${c} (${customQuestions.filter(q => (q.category || 'Importerade') === c).length})`
+            })),
+            ...BASE_CATEGORIES.slice(2)
+          ]
+        : [
+            { value: 'ALL', label: allLabel },
+            ...BASE_CATEGORIES.slice(2)
+          ];
 
       sel.innerHTML = options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
       if (!options.some(o => o.value === hostState.category)) {
@@ -1082,6 +1133,8 @@
       return {
         mode: val.mode || 'timeline',
         category: val.category || 'ALL',
+        includeMusic: val.includeMusic !== false,
+        allowBonusText: val.allowBonusText !== false,
         roundId: val.roundId || 0,
         scoredRoundId: val.scoredRoundId || 0,
         currentQ: val.currentQ || null,
@@ -1646,6 +1699,8 @@
       if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
 
       document.getElementById('import-input').value = '';
+      hostState.includeMusic = true;
+      localStorage.setItem('oq_include_music', '1');
       hostState.category = categoryName;
       syncCategorySelect();
       pushHostMeta();
@@ -1912,6 +1967,8 @@
         const writePayload = {
           mode: hostState.mode,
           category: hostState.category,
+          includeMusic: hostState.includeMusic !== false,
+          allowBonusText: hostState.allowBonusText !== false,
           roundId: hostState.roundId,
           scoredRoundId: hostState.scoredRoundId || 0,
           currentQ: hostState.currentQ || null,
@@ -2064,6 +2121,8 @@
       roomRef.update({
         mode: hostState.mode,
         category: hostState.category,
+        includeMusic: hostState.includeMusic !== false,
+        allowBonusText: hostState.allowBonusText !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2083,6 +2142,8 @@
       roomRef.update({
         mode: hostState.mode,
         category: hostState.category,
+        includeMusic: hostState.includeMusic !== false,
+        allowBonusText: hostState.allowBonusText !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2107,6 +2168,8 @@
       roomRef.update({
         mode: hostState.mode,
         category: hostState.category,
+        includeMusic: hostState.includeMusic !== false,
+        allowBonusText: hostState.allowBonusText !== false,
         roundId: hostState.roundId,
         scoredRoundId: hostState.scoredRoundId || 0,
         currentQ: hostState.currentQ || null,
@@ -2165,8 +2228,31 @@
     }
 
     function hostChangeSettings() {
+      const prevIncludeMusic = hostState.includeMusic !== false;
       hostState.mode = document.getElementById('host-mode').value;
       hostState.category = document.getElementById('host-category').value;
+
+      const musicEl = document.getElementById('host-include-music');
+      if (musicEl) {
+        hostState.includeMusic = !!musicEl.checked;
+        localStorage.setItem('oq_include_music', hostState.includeMusic ? '1' : '0');
+      }
+      const bonusEl = document.getElementById('host-allow-bonus');
+      if (bonusEl) {
+        hostState.allowBonusText = !!bonusEl.checked;
+        localStorage.setItem('oq_allow_bonus', hostState.allowBonusText ? '1' : '0');
+      }
+
+      if (prevIncludeMusic && !hostState.includeMusic) {
+        if (hostState.category !== 'ALL' && !NON_MUSIC_CATEGORIES.has(hostState.category)) {
+          hostState.category = 'ALL';
+        }
+        showToast('Musikfrågor uteslutna (visar övriga kategorier).', 'info');
+      } else if (!prevIncludeMusic && hostState.includeMusic) {
+        showToast('Musikfrågor inkluderade igen!', 'info');
+      }
+
+      syncCategorySelect();
       pushHostMeta();
       renderHostUI();
     }
@@ -2182,7 +2268,10 @@
     }
 
     function getFilteredQuestions() {
-      const all = getAllQuestions();
+      let all = getAllQuestions();
+      if (hostState.includeMusic === false) {
+        all = all.filter(q => !isMusicQuestion(q));
+      }
       if (hostState.category === 'ALL') return all;
       return all.filter(q => q.category === hostState.category);
     }
@@ -2406,6 +2495,17 @@
       const usedInPool = pool.filter(q => usedSet.has(q.id)).length;
       document.getElementById('host-mode').value = hostState.mode;
       document.getElementById('host-category').value = hostState.category;
+      const musicChk = document.getElementById('host-include-music');
+      if (musicChk) musicChk.checked = hostState.includeMusic !== false;
+      const bonusChk = document.getElementById('host-allow-bonus');
+      if (bonusChk) bonusChk.checked = hostState.allowBonusText !== false;
+
+      const settingsBtn = document.getElementById('btn-host-settings-toggle');
+      if (settingsBtn) {
+        const musicOff = hostState.includeMusic === false;
+        settingsBtn.textContent = musicOff ? '⚙️ Inställningar (Utan musik)' : '⚙️ Inställningar';
+      }
+
       document.getElementById('host-used-count').textContent = `${usedInPool}/${pool.length} spelade`;
       document.getElementById('host-round-badge').textContent = hostState.roundId ? `Fråga #${hostState.roundId}` : 'Redo';
 
@@ -2538,7 +2638,11 @@
     }
 
     function generateReferenceChoices() {
-      const pool = getAllQuestions().filter(q => q && q.year && q.title);
+      let pool = getAllQuestions().filter(q => q && q.year && q.title);
+      if (hostState.includeMusic === false) {
+        const nonMusic = pool.filter(q => !isMusicQuestion(q));
+        if (nonMusic.length >= 3) pool = nonMusic;
+      }
       const usedSet = new Set(hostState.usedIds || []);
       let avail = pool.filter(q => !usedSet.has(q.id));
       if (avail.length < 3) avail = pool;
@@ -2864,7 +2968,173 @@
         const bInput = document.getElementById('p-bonus-input');
         if (bInput) bInput.value = '';
       }
-// ... existing code ... -->
+
+      const bonusVal = me.bonus || 0;
+      const bonusLabel = bonusVal >= 0 ? `+${bonusVal} bonus` : `${bonusVal} bonus`;
+      if (hostState.mode === 'timeline') {
+        document.getElementById('p-score-main').textContent = `${tl.length}/10 kort`;
+        document.getElementById('p-score-sub').textContent = bonusLabel;
+      } else {
+        document.getElementById('p-score-main').textContent = `${(me.score || 0) + bonusVal} p`;
+        document.getElementById('p-score-sub').textContent = `(${me.score || 0} p, ${bonusLabel})`;
+      }
+
+      const streakEl = document.getElementById('p-streak-badge');
+      if ((me.streak || 0) >= 3) {
+        streakEl.textContent = `🔥 ${me.streak} i rad`;
+        streakEl.classList.remove('hidden');
+      } else {
+        streakEl.classList.add('hidden');
+      }
+
+      const pCount = Object.keys(hostState.players || {}).length;
+      const aCount = hostState.mode === 'year'
+        ? Object.keys(hostState.guesses || {}).length
+        : Object.keys(hostState.placements || {}).length;
+      document.getElementById('p-answered-pill').textContent =
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount}/${pCount} lag svarat` : '';
+
+      // Resultat-banner
+      const banner = document.getElementById('p-result-banner');
+      if (hostState.showAnswer && hostState.roundResults?.[playerId]) {
+        const r = hostState.roundResults[playerId];
+        banner.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200', 'bg-rose-500/20', 'border-rose-400', 'text-rose-200');
+        banner.classList.add('border');
+        if (r.status === 'exact') {
+          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+          document.getElementById('p-result-title').textContent = `🎉 EXAKT RÄTT! (+${r.points} p)`;
+          document.getElementById('p-result-sub').textContent = `Rätt år var ${hostState.currentQ?.year}.`;
+        } else if (r.status === 'closest') {
+          banner.classList.add('bg-amber-500/20', 'border-amber-400', 'text-amber-200');
+          document.getElementById('p-result-title').textContent = `🔥 NÄRMAST! (+${r.points} p)`;
+          document.getElementById('p-result-sub').textContent = `Du gissade ${r.year} (${r.diff} år ifrån). Rätt: ${hostState.currentQ?.year}.`;
+        } else if (r.status === 'right') {
+          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+          document.getElementById('p-result-title').textContent = `🎉 RÄTT PLACERAT!`;
+          document.getElementById('p-result-sub').textContent = `${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
+        } else {
+          banner.classList.add('bg-rose-500/20', 'border-rose-400', 'text-rose-200');
+          document.getElementById('p-result-title').textContent = `❌ FEL!${r.points ? ` (${r.points} p)` : ''}`;
+          document.getElementById('p-result-sub').textContent = `Rätt svar: ${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      document.getElementById('p-status-text').textContent = hostState.currentQ
+        ? (hostState.showAnswer ? `Facit: ${hostState.currentQ.year} – ${hostState.currentQ.title}` : `Fråga #${hostState.roundId} pågår!`)
+        : 'Väntar på att värden startar...';
+
+      // Spellägen
+      document.getElementById('p-mode-timeline').classList.toggle('hidden', hostState.mode !== 'timeline');
+      document.getElementById('p-mode-year').classList.toggle('hidden', hostState.mode !== 'year');
+      document.getElementById('p-mode-buzzer').classList.toggle('hidden', hostState.mode !== 'buzzer');
+
+      const lockedRound = !hostState.currentQ || hostState.showAnswer;
+
+      if (hostState.mode === 'timeline') {
+        const refPicker = document.getElementById('p-ref-picker');
+        const tlActive = document.getElementById('p-timeline-active');
+        if (tl.length === 0) {
+          refPicker.classList.remove('hidden');
+          tlActive.classList.add('hidden');
+          renderReferenceCardOptions();
+        } else {
+          refPicker.classList.add('hidden');
+          tlActive.classList.remove('hidden');
+          const myPl = hostState.placements?.[playerId];
+          let html = '';
+          for (let i = 0; i <= tl.length; i++) {
+            const active = myPl && Number(myPl.slotIndex) === i;
+            let slotLabel = '+ Placera här';
+            if (i === 0) slotLabel = `+ Före ${tl[0].year}`;
+            else if (i === tl.length) slotLabel = `+ Efter ${tl[tl.length - 1].year}`;
+            else slotLabel = `+ Mellan ${tl[i - 1].year} & ${tl[i].year}`;
+
+            html += `
+              <button onclick="playerPlaceCard(${i})" ${lockedRound ? 'disabled' : ''}
+                class="btn-press w-full py-2.5 rounded-xl text-xs font-black border border-dashed transition ${active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900/60 text-amber-300 border-amber-400/40'} ${lockedRound ? 'opacity-50 cursor-not-allowed' : ''}">
+                ${active ? '✔ Placerad här!' : slotLabel}
+              </button>
+            `;
+            if (i < tl.length) {
+              html += `
+                <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-200 truncate pr-2">${escapeHtml(tl[i].title)}</span>
+                  <span class="font-black text-amber-400 shrink-0">${escapeHtml(tl[i].year)}</span>
+                </div>
+              `;
+            }
+          }
+          document.getElementById('p-timeline-slots').innerHTML = html;
+        }
+      }
+
+      if (hostState.mode === 'year') {
+        const myG = hostState.guesses?.[playerId];
+        const btn = document.getElementById('btn-p-year-submit');
+        const slider = document.getElementById('p-year-slider');
+        const dblCheck = document.getElementById('p-double-check');
+        if (myG) {
+          slider.value = myG.year;
+          document.getElementById('p-year-val').textContent = myG.year;
+          dblCheck.checked = !!myG.doubled;
+          slider.disabled = true;
+          dblCheck.disabled = true;
+          btn.textContent = `✔ Skickat: ${myG.year}${myG.doubled ? ' (x2)' : ''} – Väntar på rättning`;
+          btn.classList.add('opacity-70');
+          btn.disabled = true;
+        } else {
+          slider.disabled = lockedRound;
+          dblCheck.disabled = lockedRound;
+          btn.textContent = lockedRound ? 'Väntar på nästa fråga...' : 'Skicka gissning';
+          btn.classList.toggle('opacity-70', lockedRound);
+          btn.disabled = lockedRound;
+        }
+      }
+
+      if (hostState.mode === 'buzzer') {
+        const bw = hostState.buzzerWinner;
+        const btn = document.getElementById('btn-p-buzz');
+        if (bw) {
+          btn.disabled = true;
+          btn.classList.add('opacity-50');
+          const winnerName = hostState.players?.[bw.playerId]?.name || bw.name;
+          document.getElementById('p-buzz-status').textContent = bw.playerId === playerId ? 'DU BUZZADE FÖRST! 🎉' : `${winnerName} buzzade först!`;
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+          document.getElementById('p-buzz-status').textContent = 'Tryck först när du kan svaret!';
+        }
+      }
+
+      // Bonus fritext-ruta
+      const bonusBox = document.getElementById('p-bonus-box');
+      if (bonusBox) {
+        const allowBonus = hostState.allowBonusText !== false;
+        bonusBox.classList.toggle('hidden', !allowBonus);
+        if (allowBonus) {
+          const myBonus = hostState.bonusAnswers?.[playerId]?.text || '';
+          const bInput = document.getElementById('p-bonus-input');
+          const bBtn = document.getElementById('btn-p-bonus-submit');
+          const bStatus = document.getElementById('p-bonus-status');
+
+          if (bStatus) {
+            bStatus.textContent = myBonus ? '✔ Skickat' : '';
+            bStatus.className = myBonus ? 'text-[11px] font-bold text-emerald-400' : 'text-[11px] font-bold text-slate-400';
+          }
+          if (bInput && document.activeElement !== bInput && myBonus && !bInput.value) {
+            bInput.value = myBonus;
+          }
+          if (bInput) bInput.disabled = lockedRound;
+          if (bBtn) {
+            bBtn.disabled = lockedRound;
+            bBtn.textContent = myBonus ? 'Uppdatera' : 'Skicka';
+            bBtn.classList.toggle('opacity-50', lockedRound);
+          }
+        }
+      }
+
       if (hostState.showPodium && !lastShownPodium) {
         lastShownPodium = true;
         showPodiumOverlay(hostState.players, hostState.mode);
