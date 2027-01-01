@@ -36,6 +36,20 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(110vh) rotate(720deg); opacity: 0.2; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 10px;
+      height: 14px;
+      border-radius: 2px;
+      z-index: 10000;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
     input[type="range"] {
       accent-color: #f59e0b;
     }
@@ -209,11 +223,13 @@
             </button>
           </div>
 
-          <!-- Svar (endast admin) -->
-          <div id="host-answer-box" class="hidden p-4 rounded-2xl bg-slate-950/90 border border-amber-500/30 space-y-1 text-center">
-            <div class="text-xs font-bold uppercase text-amber-400">Rätt svar</div>
-            <div id="host-ans-year" class="text-4xl font-black text-white"></div>
-            <div id="host-ans-title" class="text-sm font-bold text-slate-300"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="hostUndoQuestion()" id="host-undo-btn" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs disabled:opacity-40" disabled>
+              ↩ Ångra föregående fråga
+            </button>
+            <button onclick="hostShowPodium()" id="host-podium-btn" class="py-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/40 text-amber-300 font-black text-xs">
+              🏆 Avsluta &amp; Prispall
+            </button>
           </div>
 
           <!-- Bonuspoäng-kontroll -->
@@ -294,6 +310,10 @@
       <div id="p-year-ui" class="hidden space-y-3">
         <div id="p-year-value" class="text-5xl font-black text-amber-400">1995</div>
         <input id="p-year-slider" type="range" min="1900" max="2026" value="1995" oninput="document.getElementById('p-year-value').textContent=this.value" class="w-full" />
+        <label class="flex items-center justify-center gap-2 text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl py-2 px-3 cursor-pointer">
+          <input id="p-year-double" type="checkbox" class="w-4 h-4 accent-amber-500" />
+          <span>🎲 Dubbelt eller inget (x2 vid rätt/närmast, -1 vid fel)</span>
+        </label>
         <button id="p-year-submit" onclick="playerSubmitYear()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black transition-all">Skicka gissning</button>
       </div>
 
@@ -361,6 +381,21 @@
     </div>
   </div>
 
+  <!-- PRISPALL OVERLAY -->
+  <div id="podium-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-lg panel rounded-3xl p-6 md:p-8 text-center space-y-6 border-amber-500/40">
+      <div class="space-y-1">
+        <div class="text-4xl">🏆</div>
+        <h2 class="text-3xl font-black bg-gradient-to-r from-amber-300 to-orange-500 bg-clip-text text-transparent">Slutresultat</h2>
+        <p class="text-xs font-bold text-slate-400">Tack för att ni spelade OleQuizet!</p>
+      </div>
+      <div id="podium-list" class="space-y-2.5"></div>
+      <button onclick="closePodium()" id="podium-close-btn" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+        Stäng prispall
+      </button>
+    </div>
+  </div>
+
   <script>
     // ======= FIREBASE KONFIGURATION (fyll i din befintliga om annan) =======
     const FIREBASE_CONFIG = {
@@ -393,14 +428,98 @@
     let hostEventsUnsub = null;
 
     let hostRoom = null, hostPool = [];
+    let hostHistory = [];
+    let audioCtx = null;
     let hostState = {
       room: '', mode: 'timeline', category: 'Alla', players: {},
       buzzerWinner: null, buzzerLocked: false, answerVisible: false,
       currentQuestion: null, guesses: {}, placements: {}, bonusAnswers: {},
-      roundResults: {}, usedIds: [], roundId: 0, awardedRound: -1
+      roundResults: {}, usedIds: [], roundId: 0, awardedRound: -1, showPodium: false
     };
 
+    function playSfx(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'right') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now); osc.stop(now + 0.4);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(120, now + 0.28);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'buzz') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.18);
+        } else if (type === 'fanfare') {
+          osc.type = 'triangle';
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => osc.frequency.setValueAtTime(f, now + i * 0.12));
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+          osc.start(now); osc.stop(now + 0.75);
+        }
+      } catch (e) {}
+    }
+
+    function launchConfetti() {
+      const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#a855f7', '#ffffff'];
+      for (let i = 0; i < 45; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        el.style.left = Math.random() * 100 + 'vw';
+        el.style.background = colors[Math.floor(Math.random() * colors.length)];
+        el.style.animationDuration = (2.2 + Math.random() * 2.2) + 's';
+        el.style.animationDelay = (Math.random() * 0.6) + 's';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 5000);
+      }
+    }
+
+    function renderPodiumOverlay(st) {
+      const ov = document.getElementById('podium-overlay');
+      if (!st.showPodium) { ov.classList.add('hidden'); return; }
+      const list = sortedPlayers(st);
+      const medals = ['🥇', '🥈', '🥉'];
+      document.getElementById('podium-list').innerHTML = list.slice(0, 6).map((p, i) => {
+        const main = st.mode === 'timeline' ? `${p.timeline?.length || 0} kort` : `${p.score || 0} p`;
+        const bonus = p.bonus ? `<span class="text-amber-300 font-bold">+${p.bonus} b</span>` : '';
+        const hl = i === 0 ? 'bg-amber-500/20 border-amber-400 scale-[1.03]' : 'bg-slate-900/80 border-slate-700';
+        return `<div class="flex items-center justify-between px-4 py-3 rounded-2xl border ${hl}">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="text-2xl">${medals[i] || `${i + 1}.`}</span>
+            <span class="text-xl">${p.avatar || '🎵'}</span>
+            <span class="font-black text-base truncate">${p.name}</span>
+          </div>
+          <div class="flex items-center gap-2 font-black text-sm whitespace-nowrap">
+            <span>${main}</span>
+            ${bonus}
+          </div>
+        </div>`;
+      }).join('') || '<div class="text-sm text-slate-400">Inga lag registrerade.</div>';
+      const wasHidden = ov.classList.contains('hidden');
+      ov.classList.remove('hidden');
+      document.getElementById('podium-close-btn').classList.toggle('hidden', !hostRoom);
+      if (wasHidden) { playSfx('fanfare'); launchConfetti(); }
+    }
+
     function resetHostState() {
+      hostHistory = [];
       hostState = {
         room: '',
         mode: document.getElementById('host-mode')?.value || 'timeline',
@@ -416,7 +535,8 @@
         roundResults: {},
         usedIds: [],
         roundId: 0,
-        awardedRound: -1
+        awardedRound: -1,
+        showPodium: false
       };
     }
 
@@ -575,11 +695,12 @@
         if (!hostState.buzzerLocked && !hostState.buzzerWinner) {
           hostState.buzzerWinner = { id: ev.id, name: ev.name };
           hostState.buzzerLocked = true;
+          playSfx('buzz');
           audioEl.pause();
           isPlaying = false;
         }
       } else if (ev.type === 'guess') {
-        hostState.guesses[ev.id] = { id: ev.id, name: ev.name, year: Number(ev.year) };
+        hostState.guesses[ev.id] = { id: ev.id, name: ev.name, year: Number(ev.year), doubleDown: !!ev.doubleDown };
       } else if (ev.type === 'place') {
         hostState.placements[ev.id] = { id: ev.id, name: ev.name, slotIndex: Number(ev.slotIndex) };
       } else if (ev.type === 'bonus') {
@@ -664,59 +785,59 @@
         return;
       }
       const q = pool[Math.floor(Math.random() * pool.length)];
+      if (hostState.currentQuestion) {
+        hostHistory.push({
+          currentQuestion: hostState.currentQuestion,
+          roundId: hostState.roundId,
+          usedIds: [...(hostState.usedIds || [])],
+          awardedRound: hostState.awardedRound
+        });
+        if (hostHistory.length > 10) hostHistory.shift();
+      }
       hostState.usedIds = [...(hostState.usedIds || []), q.id];
       saveUsedIds(hostRoom, hostState.usedIds);
-
-      hostState.currentQuestion = q;
-      hostState.buzzerWinner = null;
-      hostState.buzzerLocked = false;
-      hostState.answerVisible = false;
-      hostState.guesses = {};
-      hostState.placements = {};
-      hostState.bonusAnswers = {};
-      hostState.roundResults = {};
-      hostState.roundId++;
+      hostState.showPodium = false;
 
       document.getElementById('host-q-badge').textContent = `Fråga #${hostState.roundId}`;
       const catBadge = document.getElementById('host-cat-badge');
       catBadge.textContent = q.category || '';
       catBadge.classList.toggle('hidden', !q.category);
       document.getElementById('host-answer-box').classList.add('hidden');
-      document.getElementById('host-audio-status').textContent = 'Laddar ljud...';
-
+    function hostUndoQuestion() {
+      if (!hostHistory.length) return;
+      const prev = hostHistory.pop();
+      audioEl.pause();
+      isPlaying = false;
+      hostState.currentQuestion = prev.currentQuestion;
+      hostState.roundId = prev.roundId;
+      hostState.usedIds = prev.usedIds;
+      hostState.awardedRound = prev.awardedRound;
+      hostState.answerVisible = false;
+      hostState.buzzerWinner = null;
+      hostState.buzzerLocked = false;
+      hostState.guesses = {};
+      hostState.placements = {};
+      hostState.bonusAnswers = {};
+      hostState.roundResults = {};
+      saveUsedIds(hostRoom, hostState.usedIds);
+      document.getElementById('host-q-badge').textContent = `Fråga #${hostState.roundId}`;
+      document.getElementById('host-answer-box').classList.add('hidden');
+      document.getElementById('host-audio-status').textContent = 'Återgick till föregående fråga';
+      toast('Ångrade till föregående fråga!');
       pushHostState();
-      renderHostUI();
-
-      let src = q.audio || '';
-      if (!src && (q.deezerQuery || q.fallbackQuery)) {
-        src = await loadDeezerPreview(q.deezerQuery || q.fallbackQuery);
-      }
-      if (src) {
-        audioEl.src = src;
-        audioEl.currentTime = q.start || 0;
-        document.getElementById('host-audio-status').textContent = 'Redo att spela!';
-        try {
-          await audioEl.play();
-          isPlaying = true;
-          document.getElementById('host-audio-status').textContent = 'Spelar...';
-        } catch (e) {
-          document.getElementById('host-audio-status').textContent = 'Tryck Spela för att starta ljudet';
-        }
-      } else {
-        document.getElementById('host-audio-status').textContent = 'Kunde inte hitta ljudkälla';
-      }
       renderHostUI();
     }
 
-    function hostPlayToggle() {
-      if (!audioEl.src) return;
-      if (audioEl.paused) {
-        audioEl.play().then(() => { isPlaying = true; renderHostUI(); }).catch(() => {});
-      } else {
-        audioEl.pause();
-        isPlaying = false;
-        renderHostUI();
-      }
+    function hostShowPodium() {
+      hostState.showPodium = true;
+      pushHostState();
+      renderPodiumOverlay(hostState);
+    }
+
+    function closePodium() {
+      hostState.showPodium = false;
+      pushHostState();
+      document.getElementById('podium-overlay').classList.add('hidden');
     }
 
     function hostToggleAnswer() {
@@ -741,8 +862,10 @@
               tl.push({ year: q.year, title: q.title });
               tl.sort((a, b) => a.year - b.year);
               p.timeline = tl;
-              hostState.roundResults[pl.id] = { status: 'exact', text: 'Kortet lades till i din tidslinje!' };
+              p.streak = (p.streak || 0) + 1;
+              hostState.roundResults[pl.id] = { status: 'exact', text: `Kortet lades till i din tidslinje!${p.streak >= 3 ? ' 🔥 Streak x' + p.streak + '!' : ''}` };
             } else {
+              p.streak = 0;
               hostState.roundResults[pl.id] = { status: 'wrong', text: 'Fel plats på tidslinjen den här gången.' };
             }
           });
@@ -759,14 +882,25 @@
             allGuesses.forEach(g => {
               const p = hostState.players[g.id]; if (!p) return;
               const diff = Math.abs(Number(g.year) - q.year);
+              const dbl = !!g.doubleDown;
               if (diff === 0) {
-                p.score = (p.score || 0) + 2;
-                hostState.roundResults[g.id] = { status: 'exact', text: `Exakt rätt år (${g.year})! +2 poäng!` };
+                const pts = dbl ? 4 : 2;
+                p.score = (p.score || 0) + pts;
+                p.streak = (p.streak || 0) + 1;
+                hostState.roundResults[g.id] = { status: 'exact', text: `Exakt rätt år (${g.year})! +${pts} poäng!${dbl ? ' (🎲 Dubbelt!)' : ''}${p.streak >= 3 ? ' 🔥' : ''}` };
               } else if (diff === bestDiff) {
-                p.score = (p.score || 0) + 1;
-                hostState.roundResults[g.id] = { status: 'closest', text: `Närmast! Du gissade ${g.year} (${diff} år ifrån). +1 poäng!` };
+                const pts = dbl ? 2 : 1;
+                p.score = (p.score || 0) + pts;
+                p.streak = (p.streak || 0) + 1;
+                hostState.roundResults[g.id] = { status: 'closest', text: `Närmast! Du gissade ${g.year} (${diff} år ifrån). +${pts} poäng!${dbl ? ' (🎲 Dubbelt!)' : ''}` };
               } else {
-                hostState.roundResults[g.id] = { status: 'wrong', text: `Du gissade ${g.year} (${diff} år ifrån).` };
+                p.streak = 0;
+                if (dbl) {
+                  p.score = Math.max(0, (p.score || 0) - 1);
+                  hostState.roundResults[g.id] = { status: 'wrong', text: `Du gissade ${g.year} (${diff} år ifrån). 🎲 Förlorade 1 poäng!` };
+                } else {
+                  hostState.roundResults[g.id] = { status: 'wrong', text: `Du gissade ${g.year} (${diff} år ifrån).` };
+                }
               }
             });
           }
@@ -796,12 +930,14 @@
       return list.map((p, i) => {
         const main = st.mode === 'timeline' ? `${p.timeline?.length || 0} kort` : `${p.score || 0} p`;
         const bonus = p.bonus ? `<span class="text-amber-300 font-bold">+${p.bonus} b</span>` : '';
+        const streak = (p.streak || 0) >= 3 ? `<span title="${p.streak} rätt i rad" class="text-xs">🔥</span>` : '';
         const pad = compact ? 'px-3 py-2 text-xs' : 'px-4 py-3 text-sm';
         return `<div class="flex items-center justify-between ${pad} rounded-xl bg-slate-950/70 border border-slate-800">
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-black text-amber-400 w-5">${i + 1}.</span>
             <span class="text-base leading-none">${p.avatar || '🎵'}</span>
             <span class="font-bold truncate">${p.name}</span>
+            ${streak}
           </div>
           <div class="flex items-center gap-2 whitespace-nowrap font-black">
             <span>${main}</span>
@@ -814,10 +950,8 @@
     function renderHostUI() {
       const usedCount = Array.isArray(hostState.usedIds) ? hostState.usedIds.length : 0;
       document.getElementById('host-used-badge').textContent = `${usedCount}/${questions.length} spelade`;
-
-      const ansInfo = getAnsweredInfo(hostState);
-      const ansBadge = document.getElementById('host-answered-badge');
-      if (hostState.currentQuestion && !hostState.answerVisible && hostState.mode !== 'buzzer' && ansInfo.total > 0) {
+      const undoBtn = document.getElementById('host-undo-btn');
+      if (undoBtn) undoBtn.disabled = hostHistory.length === 0;
         ansBadge.textContent = `${ansInfo.count} / ${ansInfo.total} lag har svarat`;
         ansBadge.classList.remove('hidden');
       } else {
@@ -913,6 +1047,7 @@
           ab.classList.add('hidden');
         }
         document.getElementById('tv-leaderboard').innerHTML = renderLeaderboardHtml(st);
+        renderPodiumOverlay(st);
       };
       ref.on('value', handler);
       tvStateUnsub = () => ref.off('value', handler);
@@ -1026,20 +1161,34 @@
           resBanner.className = 'p-4 rounded-2xl text-center font-black space-y-1 bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300';
           resTitle.textContent = '🎉 EXAKT RÄTT!';
           resSub.textContent = myRes.text;
+          const wasHidden = resBanner.classList.contains('hidden');
           resBanner.classList.remove('hidden');
+          if (wasHidden) { playSfx('right'); vibrate(80); }
         } else if (myRes && myRes.status === 'closest') {
           resBanner.className = 'p-4 rounded-2xl text-center font-black space-y-1 bg-amber-500/20 border-2 border-amber-400 text-amber-300';
           resTitle.textContent = '🔥 NÄRMAST!';
           resSub.textContent = myRes.text;
+          const wasHidden = resBanner.classList.contains('hidden');
           resBanner.classList.remove('hidden');
+          if (wasHidden) { playSfx('right'); vibrate(60); }
         } else if (myRes && myRes.status === 'wrong') {
           resBanner.className = 'p-4 rounded-2xl text-center font-black space-y-1 bg-red-500/20 border-2 border-red-400 text-red-300';
           resTitle.textContent = '❌ FEL!';
           resSub.textContent = myRes.text;
+          const wasHidden = resBanner.classList.contains('hidden');
           resBanner.classList.remove('hidden');
+          if (wasHidden) { playSfx('wrong'); vibrate(40); }
         } else {
           resBanner.classList.add('hidden');
         }
+      } else {
+        ans.classList.add('hidden');
+        resBanner.classList.add('hidden');
+      }
+
+      document.getElementById('p-leaderboard').innerHTML = renderLeaderboardHtml(st, true);
+      renderPodiumOverlay(st);
+    }
       } else {
         ans.classList.add('hidden');
         resBanner.classList.add('hidden');
@@ -1059,8 +1208,15 @@
     }
     function playerSubmitYear() {
       vibrate(40);
-      sendPlayerEvent(playerRoom, { type: 'guess', id: playerId, name: playerName, year: Number(document.getElementById('p-year-slider').value) });
-      toast('Gissning skickad!');
+      const dblEl = document.getElementById('p-year-double');
+      const doubleDown = !!(dblEl && dblEl.checked);
+      sendPlayerEvent(playerRoom, {
+        type: 'guess', id: playerId, name: playerName,
+        year: Number(document.getElementById('p-year-slider').value),
+        doubleDown
+      });
+      if (dblEl) dblEl.checked = false;
+      toast(doubleDown ? '🎲 Satsning & gissning skickad!' : 'Gissning skickad!');
     }
     function playerSubmitBonus() {
       const inp = document.getElementById('p-bonus-input');
