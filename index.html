@@ -2811,12 +2811,13 @@
     function closePlayerSettingsModal() {
       document.getElementById('modal-player-settings').classList.add('hidden');
     }
-      // Nollställ "Dubbelt eller inget" och bonussvar vid ny runda
-      if (hostState.roundId !== lastPlayerRoundId) {
-        lastPlayerRoundId = hostState.roundId;
-        document.getElementById('p-double-check').checked = false;
-        const bInput = document.getElementById('p-bonus-input');
-        if (bInput) bInput.value = '';
+
+    async function savePlayerSettings() {
+      const newName = document.getElementById('edit-name').value.trim();
+      const newRoom = document.getElementById('edit-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!newName || !newRoom) {
+        showToast('Lagnamn och rumskod får inte vara tomma.', 'error');
+        return;
       }
 
       if (newRoom !== roomCode) {
@@ -2856,175 +2857,110 @@
       const me = hostState.players?.[playerId] || { score: 0, bonus: 0, streak: 0, timeline: [] };
       const tl = (me.timeline || []).slice().sort((a, b) => a.year - b.year);
 
-      // Nollställ "Dubbelt eller inget" vid ny runda
+      // Nollställ "Dubbelt eller inget" och bonussvar vid ny runda
       if (hostState.roundId !== lastPlayerRoundId) {
         lastPlayerRoundId = hostState.roundId;
         document.getElementById('p-double-check').checked = false;
+        const bInput = document.getElementById('p-bonus-input');
+        if (bInput) bInput.value = '';
+      }
+// ... existing code ... -->
+      if (hostState.showPodium && !lastShownPodium) {
+        lastShownPodium = true;
+        showPodiumOverlay(hostState.players, hostState.mode);
+      } else if (!hostState.showPodium) {
+        lastShownPodium = false;
+        document.getElementById('overlay-podium').classList.add('hidden');
       }
 
-      const bonusVal = me.bonus || 0;
-      const bonusLabel = bonusVal >= 0 ? `+${bonusVal} bonus` : `${bonusVal} bonus`;
-      if (hostState.mode === 'timeline') {
-        document.getElementById('p-score-main').textContent = `${tl.length}/10 kort`;
-        document.getElementById('p-score-sub').textContent = bonusLabel;
-      } else {
-        document.getElementById('p-score-main').textContent = `${(me.score || 0) + bonusVal} p`;
-        document.getElementById('p-score-sub').textContent = `(${me.score || 0} p, ${bonusLabel})`;
-      }
+      renderLeaderboard('p-leaderboard', hostState.players, hostState.mode);
+    }
 
-      const streakEl = document.getElementById('p-streak-badge');
-      if ((me.streak || 0) >= 3) {
-        streakEl.textContent = `🔥 ${me.streak} i rad`;
-        streakEl.classList.remove('hidden');
+    // =========================================================
+    // TV VIEW
+    // =========================================================
+    async function openTvFromLanding() {
+      const code = document.getElementById('tv-room-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!code) {
+        showToast('Skriv in rumskoden först!', 'error');
+        return;
+      }
+      const check = await checkRoomExists(code, 4500);
+      if (!check.ok) {
+        showToast(check.reason === 'error'
+          ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
+          : `Hittade inget aktivt rum med kod ${code}`, 'error');
+        return;
+      }
+      openTvMode(code);
+    }
+
+    function openTvMode(code) {
+      role = 'tv';
+      roomCode = code;
+      lastShownPodium = false;
+      showView('view-tv');
+      requestWakeLock();
+      document.getElementById('tv-room-code').textContent = roomCode;
+
+      const qrEl = document.getElementById('tv-qr');
+      qrEl.innerHTML = '';
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      new QRCode(qrEl, { text: joinUrl, width: 110, height: 110 });
+
+      if (!db) return;
+      try { db.goOnline(); } catch (e) {}
+      if (roomRef) roomRef.off();
+      roomRef = db.ref('rooms/' + roomCode);
+      roomRef.on('value', snap => {
+        const val = snap.val();
+        if (!val) return;
+        const prevBuzzer = hostState.buzzerWinner?.playerId;
+        hostState = normalizeRoomSnapshot(val);
+        if (hostState.buzzerWinner?.playerId && hostState.buzzerWinner.playerId !== prevBuzzer) {
+          playSfx('buzz');
+        }
+        renderTvUI();
+      });
+    }
+
+    function tvBackToLanding() {
+      if (roomRef) roomRef.off();
+      roomRef = null;
+      role = null;
+      document.getElementById('overlay-podium').classList.add('hidden');
+      history.replaceState({}, '', window.location.pathname);
+      updateResumeHostButton();
+      showView('view-landing');
+    }
+
+    function renderTvUI() {
+      document.getElementById('tv-vinyl').classList.toggle('vinyl-paused', !hostState.playing);
+      const ans = document.getElementById('tv-answer-box');
+      if (hostState.showAnswer && hostState.currentQ) {
+        ans.classList.remove('hidden');
+        document.getElementById('tv-ans-year').textContent = hostState.currentQ.year;
+        document.getElementById('tv-ans-title').textContent = hostState.currentQ.title;
+        document.getElementById('tv-status').textContent = '';
       } else {
-        streakEl.classList.add('hidden');
+        ans.classList.add('hidden');
+        document.getElementById('tv-status').textContent = hostState.currentQ ? `Fråga #${hostState.roundId}` : 'Redo för nästa låt!';
       }
 
       const pCount = Object.keys(hostState.players || {}).length;
       const aCount = hostState.mode === 'year'
         ? Object.keys(hostState.guesses || {}).length
         : Object.keys(hostState.placements || {}).length;
-      document.getElementById('p-answered-pill').textContent =
-        (hostState.mode !== 'buzzer' && pCount) ? `${aCount}/${pCount} lag svarat` : '';
+      document.getElementById('tv-answered-count').textContent =
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount} / ${pCount} lag har svarat` : '';
 
-      // Resultat-banner
-      const banner = document.getElementById('p-result-banner');
-      if (hostState.showAnswer && hostState.roundResults?.[playerId]) {
-        const r = hostState.roundResults[playerId];
-        banner.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200', 'bg-rose-500/20', 'border-rose-400', 'text-rose-200');
-        banner.classList.add('border');
-        if (r.status === 'exact') {
-          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
-          document.getElementById('p-result-title').textContent = `🎉 EXAKT RÄTT! (+${r.points} p)`;
-          document.getElementById('p-result-sub').textContent = `Rätt år var ${hostState.currentQ?.year}.`;
-        } else if (r.status === 'closest') {
-          banner.classList.add('bg-amber-500/20', 'border-amber-400', 'text-amber-200');
-          document.getElementById('p-result-title').textContent = `🔥 NÄRMAST! (+${r.points} p)`;
-          document.getElementById('p-result-sub').textContent = `Du gissade ${r.year} (${r.diff} år ifrån). Rätt: ${hostState.currentQ?.year}.`;
-        } else if (r.status === 'right') {
-          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
-          document.getElementById('p-result-title').textContent = `🎉 RÄTT PLACERAT!`;
-          document.getElementById('p-result-sub').textContent = `${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
-        } else {
-          banner.classList.add('bg-rose-500/20', 'border-rose-400', 'text-rose-200');
-          document.getElementById('p-result-title').textContent = `❌ FEL!${r.points ? ` (${r.points} p)` : ''}`;
-          document.getElementById('p-result-sub').textContent = `Rätt svar: ${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
-        }
+      const buzzOv = document.getElementById('tv-buzzer-overlay');
+      if (hostState.buzzerWinner) {
+        buzzOv.classList.remove('hidden');
+        const p = hostState.players?.[hostState.buzzerWinner.playerId];
+        document.getElementById('tv-buzzer-name').textContent = `${p?.avatar || '🚨'} ${p?.name || hostState.buzzerWinner.name}`;
       } else {
-        banner.classList.add('hidden');
-      }
-
-      document.getElementById('p-status-text').textContent = hostState.currentQ
-        ? (hostState.showAnswer ? `Facit: ${hostState.currentQ.year} – ${hostState.currentQ.title}` : `Fråga #${hostState.roundId} pågår!`)
-        : (hostState.mode === 'timeline' && tl.length === 0
-            ? 'Välj ditt referenskort nedan medan värden gör sig redo!'
-            : 'Väntar på att värden startar nästa låt...');
-
-      // Spellägen
-      document.getElementById('p-mode-timeline').classList.toggle('hidden', hostState.mode !== 'timeline');
-      document.getElementById('p-mode-year').classList.toggle('hidden', hostState.mode !== 'year');
-      document.getElementById('p-mode-buzzer').classList.toggle('hidden', hostState.mode !== 'buzzer');
-
-      const lockedRound = !hostState.currentQ || hostState.showAnswer;
-
-      if (hostState.mode === 'timeline') {
-        const refPicker = document.getElementById('p-ref-picker');
-        const tlActive = document.getElementById('p-timeline-active');
-        if (tl.length === 0) {
-          refPicker.classList.remove('hidden');
-          tlActive.classList.add('hidden');
-          renderReferenceCardOptions();
-        } else {
-          refPicker.classList.add('hidden');
-          tlActive.classList.remove('hidden');
-          const myPl = hostState.placements?.[playerId];
-          let html = '';
-          for (let i = 0; i <= tl.length; i++) {
-            const active = myPl && Number(myPl.slotIndex) === i;
-            let slotLabel = '+ Placera här';
-            if (i === 0) slotLabel = `+ Före ${tl[0].year}`;
-            else if (i === tl.length) slotLabel = `+ Efter ${tl[tl.length - 1].year}`;
-            else slotLabel = `+ Mellan ${tl[i - 1].year} & ${tl[i].year}`;
-
-            html += `
-              <button onclick="playerPlaceCard(${i})" ${lockedRound ? 'disabled' : ''}
-                class="btn-press w-full py-2.5 rounded-xl text-xs font-black border border-dashed transition ${active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900/60 text-amber-300 border-amber-400/40'} ${lockedRound ? 'opacity-50 cursor-not-allowed' : ''}">
-                ${active ? '✔ Placerad här!' : slotLabel}
-              </button>
-            `;
-            if (i < tl.length) {
-              html += `
-                <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
-                  <span class="font-bold text-slate-200 truncate pr-2">${escapeHtml(tl[i].title)}</span>
-                  <span class="font-black text-amber-400 shrink-0">${escapeHtml(tl[i].year)}</span>
-                </div>
-              `;
-            }
-          }
-          document.getElementById('p-timeline-slots').innerHTML = html;
-        }
-      }
-
-      if (hostState.mode === 'year') {
-        const myG = hostState.guesses?.[playerId];
-        const btn = document.getElementById('btn-p-year-submit');
-        const slider = document.getElementById('p-year-slider');
-        const dblCheck = document.getElementById('p-double-check');
-        if (myG) {
-          slider.value = myG.year;
-          document.getElementById('p-year-val').textContent = myG.year;
-          dblCheck.checked = !!myG.doubled;
-          slider.disabled = true;
-          dblCheck.disabled = true;
-          btn.textContent = `✔ Skickat: ${myG.year}${myG.doubled ? ' (x2)' : ''} – Väntar på rättning`;
-          btn.classList.add('opacity-70');
-          btn.disabled = true;
-        } else {
-          slider.disabled = lockedRound;
-          dblCheck.disabled = lockedRound;
-          btn.textContent = lockedRound ? 'Väntar på nästa fråga...' : 'Skicka gissning';
-          btn.classList.toggle('opacity-70', lockedRound);
-          btn.disabled = lockedRound;
-        }
-      }
-
-      if (hostState.mode === 'buzzer') {
-        const bw = hostState.buzzerWinner;
-        const btn = document.getElementById('btn-p-buzz');
-        if (bw) {
-          btn.disabled = true;
-          btn.classList.add('opacity-50');
-          const winnerName = hostState.players?.[bw.playerId]?.name || bw.name;
-          document.getElementById('p-buzz-status').textContent = bw.playerId === playerId ? 'DU BUZZADE FÖRST! 🎉' : `${winnerName} buzzade först!`;
-        } else {
-          btn.disabled = false;
-          btn.classList.remove('opacity-50');
-          document.getElementById('p-buzz-status').textContent = 'Tryck först när du kan svaret!';
-        }
-      }
-
-      // Bonuschans (fritextruta)
-      const bonusInput = document.getElementById('p-bonus-input');
-      const bonusBtn = document.getElementById('btn-p-bonus-submit');
-      const bonusStatus = document.getElementById('p-bonus-status');
-      if (bonusInput && bonusBtn && bonusStatus) {
-        const myBonus = hostState.bonusAnswers?.[playerId]?.text || '';
-        bonusInput.disabled = lockedRound;
-        bonusBtn.disabled = lockedRound;
-        bonusBtn.classList.toggle('opacity-50', lockedRound);
-        bonusBtn.classList.toggle('cursor-not-allowed', lockedRound);
-        if (myBonus) {
-          if (document.activeElement !== bonusInput && !bonusInput.value) {
-            bonusInput.value = myBonus;
-          }
-          bonusStatus.textContent = '✔ Skickat';
-          bonusStatus.className = 'text-[11px] font-bold text-emerald-400';
-          bonusBtn.textContent = lockedRound ? 'Låst' : 'Ändra';
-        } else {
-          bonusStatus.textContent = lockedRound ? '' : 'Öppen';
-          bonusStatus.className = 'text-[11px] font-bold text-slate-400';
-          bonusBtn.textContent = 'Skicka';
-        }
+        buzzOv.classList.add('hidden');
       }
 
       if (hostState.showPodium && !lastShownPodium) {
