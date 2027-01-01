@@ -498,10 +498,10 @@
       <!-- Snabb-sökning efter Deezer-spellista (t.ex. Flashback Party) -->
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 mb-3">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-black uppercase tracking-wider text-amber-400">🔍 Sök Deezer-spellista</span>
-          <button type="button" onclick="quickSearchDeezerPlaylist('Flashback Party')"
-            class="btn-press text-[11px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">
-            🎉 Flashback Party
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-400">🔍 Deezer-spellista</span>
+          <button type="button" onclick="importDeezerPlaylistById('3631248842', 'Flashback Party')"
+            class="btn-press text-[11px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 px-3 py-1 rounded-full shadow">
+            ⚡ Hämta Flashback Party (80)
           </button>
         </div>
         <div class="flex gap-2">
@@ -936,8 +936,33 @@
       }
     }
 
+    function loadDeezerTrackPreview(trackId) {
+      if (!trackId) return Promise.resolve('');
+      return new Promise(resolve => {
+        const cbName = 'dztrp_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = url => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(url);
+        };
+        window[cbName] = data => finish(data?.preview || '');
+        s.onerror = () => finish('');
+        s.src = `https://api.deezer.com/track/${encodeURIComponent(trackId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish(''), 4000);
+      });
+    }
+
     async function resolveQuestionAudio(q) {
       if (q.audio) return q.audio;
+      if (q.deezerTrackId) {
+        const direct = await loadDeezerTrackPreview(q.deezerTrackId);
+        if (direct) return direct;
+      }
       const queries = [q.deezerQuery, q.fallbackQuery, q.title].filter(Boolean);
       for (const query of queries) {
         const dz = await loadDeezerPreview(query);
@@ -1020,6 +1045,26 @@
       uiSearchDeezerPlaylists();
     }
 
+    function loadDeezerPlaylistTracksPage(playlistId) {
+      return new Promise(resolve => {
+        const cbName = 'dzplt_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = list => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(list);
+        };
+        window[cbName] = data => finish(data?.data || []);
+        s.onerror = () => finish([]);
+        s.src = `https://api.deezer.com/playlist/${encodeURIComponent(playlistId)}/tracks?limit=150&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish([]), 7000);
+      });
+    }
+
     function loadDeezerPlaylist(playlistId) {
       return new Promise(resolve => {
         const cbName = 'dzpl_' + Math.random().toString(36).slice(2, 8);
@@ -1032,10 +1077,17 @@
           s.remove();
           resolve(res);
         };
-        window[cbName] = data => finish({
-          title: data?.title || '',
-          tracks: data?.tracks?.data || []
-        });
+        window[cbName] = async data => {
+          let tracks = data?.tracks?.data || [];
+          if ((data?.nb_tracks || 0) > tracks.length) {
+            const fullTracks = await loadDeezerPlaylistTracksPage(playlistId);
+            if (fullTracks.length > tracks.length) tracks = fullTracks;
+          }
+          finish({
+            title: data?.title || '',
+            tracks
+          });
+        };
         s.onerror = () => finish({ title: '', tracks: [] });
         s.src = `https://api.deezer.com/playlist/${encodeURIComponent(playlistId)}?output=jsonp&callback=${cbName}`;
         document.body.appendChild(s);
@@ -1196,6 +1248,7 @@
             title,
             artist,
             track,
+            deezerId: c.deezerId || null,
             query: c.query
           };
         }));
@@ -1215,6 +1268,7 @@
             year: res.year,
             title: res.title,
             category: categoryName,
+            deezerTrackId: res.deezerId || null,
             deezerQuery: dzQuery,
             fallbackQuery: `${res.artist} ${cleanTrack}`.trim() || res.query,
             audio: '',
@@ -1256,15 +1310,13 @@
       showToast(`La till ${added.length} låtar i "${categoryName}"!`, 'success');
     }
 
-    window.importDeezerPlaylistFromSearch = async idx => {
+    window.importDeezerPlaylistById = async (playlistId, fallbackTitle = 'Importerade') => {
       if (importBusy) return;
-      const pl = lastDeezerPlaylistResults[idx];
-      if (!pl) return;
       const prog = document.getElementById('import-progress');
       prog.classList.remove('hidden');
-      prog.textContent = `Hämtar "${pl.title}" från Deezer...`;
+      prog.textContent = `Hämtar "${fallbackTitle}" från Deezer...`;
 
-      const { title, tracks } = await loadDeezerPlaylist(pl.id);
+      const { title, tracks } = await loadDeezerPlaylist(playlistId);
       if (!tracks.length) {
         prog.classList.add('hidden');
         showToast('Kunde inte hämta låtarna i spellistan.', 'error');
@@ -1272,9 +1324,11 @@
       }
 
       const catInput = document.getElementById('import-category-name');
-      const targetCat = (catInput.value.trim() && catInput.value.trim() !== 'Importerade')
-        ? catInput.value.trim()
-        : (title || pl.title || 'Importerade');
+      const targetCat = (fallbackTitle && fallbackTitle !== 'Importerade')
+        ? fallbackTitle
+        : ((catInput.value.trim() && catInput.value.trim() !== 'Importerade')
+            ? catInput.value.trim()
+            : (title || 'Importerade'));
       catInput.value = targetCat;
 
       const candidates = tracks.slice(0, 120)
@@ -1288,6 +1342,13 @@
         }));
 
       await processImportCandidates(candidates, targetCat);
+    };
+
+    window.importDeezerPlaylistFromSearch = async idx => {
+      if (importBusy) return;
+      const pl = lastDeezerPlaylistResults[idx];
+      if (!pl) return;
+      await window.importDeezerPlaylistById(pl.id, pl.title || 'Importerade');
     };
 
     async function runSongImport() {
