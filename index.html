@@ -440,6 +440,24 @@
       <div id="p-buzz-status" class="text-xs font-bold text-slate-300 mt-4">Tryck först när du kan svaret!</div>
     </div>
 
+    <!-- Bonus Free-Text Answer (Valfritt: Artist/Låt/Film/Serie) -->
+    <div id="p-bonus-box" class="glass rounded-3xl p-4 mb-3">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="text-xs font-black uppercase tracking-wider text-amber-400">⭐ Bonuschans (valfritt)</div>
+        <span id="p-bonus-status" class="text-[11px] font-bold text-slate-400"></span>
+      </div>
+      <p class="text-[11px] text-slate-400 mb-2.5">Skriv artist, låt, film eller serie för chans på bonuspoäng!</p>
+      <div class="flex gap-2">
+        <input id="p-bonus-input" type="text" maxlength="80" placeholder="t.ex. ABBA – Dancing Queen"
+          onkeydown="if(event.key==='Enter') playerSubmitBonus()"
+          class="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400" />
+        <button id="btn-p-bonus-submit" type="button" onclick="playerSubmitBonus()"
+          class="btn-press shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs">
+          Skicka
+        </button>
+      </div>
+    </div>
+
     <!-- Compact Leaderboard (Player) -->
     <div class="glass rounded-3xl p-4 mt-auto">
       <h3 class="text-[11px] font-black uppercase tracking-widest text-amber-400 mb-2">Ställning</h3>
@@ -739,6 +757,7 @@
         players: {},
         guesses: {},
         placements: {},
+        bonusAnswers: {},
         roundResults: {}
       };
     }
@@ -1074,6 +1093,7 @@
         players: val.players || {},
         guesses: val.guesses || {},
         placements: val.placements || {},
+        bonusAnswers: val.bonusAnswers || {},
         roundResults: val.roundResults || {}
       };
     }
@@ -1839,6 +1859,7 @@
         hostState.players = incomingPlayers;
         hostState.guesses = val.guesses || {};
         hostState.placements = val.placements || {};
+        hostState.bonusAnswers = val.bonusAnswers || {};
         hostState.buzzerWinner = val.buzzerWinner || null;
         if (hostState.buzzerWinner?.playerId && hostState.buzzerWinner.playerId !== prevBuzzer) {
           playSfx('buzz');
@@ -1901,6 +1922,7 @@
           buzzerWinner: null,
           guesses: null,
           placements: null,
+          bonusAnswers: null,
           roundResults: null,
           createdAt: Date.now()
         };
@@ -2071,6 +2093,7 @@
         buzzerWinner: null,
         guesses: null,
         placements: null,
+        bonusAnswers: null,
         roundResults: null
       }).catch(err => {
         console.error('Firebase pushNewRoundState error:', err);
@@ -2094,6 +2117,7 @@
         buzzerWinner: hostState.buzzerWinner || null,
         guesses: hostState.guesses || null,
         placements: hostState.placements || null,
+        bonusAnswers: hostState.bonusAnswers || null,
         roundResults: hostState.roundResults || null,
         players: hostState.players || {}
       }).catch(err => {
@@ -2181,6 +2205,7 @@
         players: hostState.players,
         guesses: hostState.guesses,
         placements: hostState.placements,
+        bonusAnswers: hostState.bonusAnswers,
         roundResults: hostState.roundResults
       }));
       document.getElementById('btn-host-undo').classList.remove('hidden');
@@ -2196,6 +2221,7 @@
       hostState.buzzerWinner = null;
       hostState.guesses = {};
       hostState.placements = {};
+      hostState.bonusAnswers = {};
       hostState.roundResults = {};
 
       const reqId = ++audioReqId;
@@ -2462,18 +2488,22 @@
           }
           const bonusVal = p.bonus || 0;
           const bonusSign = bonusVal >= 0 ? `+${bonusVal}` : `${bonusVal}`;
+          const bonusText = hostState.bonusAnswers?.[pid]?.text || '';
           return `
-            <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-base">${escapeHtml(p.avatar || '🎧')}</span>
-                <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
-                ${badge}
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-base">${escapeHtml(p.avatar || '🎧')}</span>
+                  <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                  ${badge}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[11px] font-bold text-amber-400 mr-1">${bonusSign}</span>
+                  <button onclick="hostAdjustBonus('${escapeHtml(pid)}', -1)" class="btn-press bg-slate-800 text-rose-300 font-black w-6 h-6 rounded-lg">-</button>
+                  <button onclick="hostAdjustBonus('${escapeHtml(pid)}', 1)" class="btn-press bg-slate-800 text-emerald-300 font-black w-6 h-6 rounded-lg">+</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <span class="text-[11px] font-bold text-amber-400 mr-1">${bonusSign}</span>
-                <button onclick="hostAdjustBonus('${escapeHtml(pid)}', -1)" class="btn-press bg-slate-800 text-rose-300 font-black w-6 h-6 rounded-lg">-</button>
-                <button onclick="hostAdjustBonus('${escapeHtml(pid)}', 1)" class="btn-press bg-slate-800 text-emerald-300 font-black w-6 h-6 rounded-lg">+</button>
-              </div>
+              ${bonusText ? `<div class="mt-1.5 pt-1.5 border-t border-slate-800/80 text-[11px] text-amber-200 font-semibold break-words">⭐ <span class="text-slate-400">Bonussvar:</span> "${escapeHtml(bonusText)}"</div>` : ''}
             </div>
           `;
         }).join('');
@@ -2747,6 +2777,20 @@
       roomRef.child('guesses/' + playerId).set({ year, doubled });
     }
 
+    function playerSubmitBonus() {
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      const input = document.getElementById('p-bonus-input');
+      const text = (input?.value || '').trim();
+      if (!text) {
+        showToast('Skriv in ditt bonussvar först!', 'error');
+        return;
+      }
+      vibrate(40);
+      roomRef.child('bonusAnswers/' + playerId).set({ text, ts: Date.now() })
+        .then(() => showToast('Bonussvar skickat! ⭐', 'success'))
+        .catch(err => showToast('Kunde inte skicka bonussvar (' + (err?.code || 'fel') + ')', 'error'));
+    }
+
     function playerBuzz() {
       if (!roomRef || hostState.buzzerWinner) return;
       vibrate(70);
@@ -2767,12 +2811,12 @@
     function closePlayerSettingsModal() {
       document.getElementById('modal-player-settings').classList.add('hidden');
     }
-    async function savePlayerSettings() {
-      const newName = document.getElementById('edit-name').value.trim();
-      const newRoom = document.getElementById('edit-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!newName || !newRoom) {
-        showToast('Lagnamn och rumskod får inte vara tomma.', 'error');
-        return;
+      // Nollställ "Dubbelt eller inget" och bonussvar vid ny runda
+      if (hostState.roundId !== lastPlayerRoundId) {
+        lastPlayerRoundId = hostState.roundId;
+        document.getElementById('p-double-check').checked = false;
+        const bInput = document.getElementById('p-bonus-input');
+        if (bInput) bInput.value = '';
       }
 
       if (newRoom !== roomCode) {
@@ -2959,102 +3003,28 @@
         }
       }
 
-      if (hostState.showPodium && !lastShownPodium) {
-        lastShownPodium = true;
-        showPodiumOverlay(hostState.players, hostState.mode);
-      } else if (!hostState.showPodium) {
-        lastShownPodium = false;
-        document.getElementById('overlay-podium').classList.add('hidden');
-      }
-
-      renderLeaderboard('p-leaderboard', hostState.players, hostState.mode);
-    }
-
-    // =========================================================
-    // TV VIEW
-    // =========================================================
-    async function openTvFromLanding() {
-      const code = document.getElementById('tv-room-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!code) {
-        showToast('Skriv in rumskoden först!', 'error');
-        return;
-      }
-      const check = await checkRoomExists(code, 4500);
-      if (!check.ok) {
-        showToast(check.reason === 'error'
-          ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
-          : `Hittade inget aktivt rum med kod ${code}`, 'error');
-        return;
-      }
-      openTvMode(code);
-    }
-
-    function openTvMode(code) {
-      role = 'tv';
-      roomCode = code;
-      lastShownPodium = false;
-      showView('view-tv');
-      requestWakeLock();
-      document.getElementById('tv-room-code').textContent = roomCode;
-
-      const qrEl = document.getElementById('tv-qr');
-      qrEl.innerHTML = '';
-      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
-      new QRCode(qrEl, { text: joinUrl, width: 110, height: 110 });
-
-      if (!db) return;
-      try { db.goOnline(); } catch (e) {}
-      if (roomRef) roomRef.off();
-      roomRef = db.ref('rooms/' + roomCode);
-      roomRef.on('value', snap => {
-        const val = snap.val();
-        if (!val) return;
-        const prevBuzzer = hostState.buzzerWinner?.playerId;
-        hostState = normalizeRoomSnapshot(val);
-        if (hostState.buzzerWinner?.playerId && hostState.buzzerWinner.playerId !== prevBuzzer) {
-          playSfx('buzz');
+      // Bonuschans (fritextruta)
+      const bonusInput = document.getElementById('p-bonus-input');
+      const bonusBtn = document.getElementById('btn-p-bonus-submit');
+      const bonusStatus = document.getElementById('p-bonus-status');
+      if (bonusInput && bonusBtn && bonusStatus) {
+        const myBonus = hostState.bonusAnswers?.[playerId]?.text || '';
+        bonusInput.disabled = lockedRound;
+        bonusBtn.disabled = lockedRound;
+        bonusBtn.classList.toggle('opacity-50', lockedRound);
+        bonusBtn.classList.toggle('cursor-not-allowed', lockedRound);
+        if (myBonus) {
+          if (document.activeElement !== bonusInput && !bonusInput.value) {
+            bonusInput.value = myBonus;
+          }
+          bonusStatus.textContent = '✔ Skickat';
+          bonusStatus.className = 'text-[11px] font-bold text-emerald-400';
+          bonusBtn.textContent = lockedRound ? 'Låst' : 'Ändra';
+        } else {
+          bonusStatus.textContent = lockedRound ? '' : 'Öppen';
+          bonusStatus.className = 'text-[11px] font-bold text-slate-400';
+          bonusBtn.textContent = 'Skicka';
         }
-        renderTvUI();
-      });
-    }
-
-    function tvBackToLanding() {
-      if (roomRef) roomRef.off();
-      roomRef = null;
-      role = null;
-      document.getElementById('overlay-podium').classList.add('hidden');
-      history.replaceState({}, '', window.location.pathname);
-      updateResumeHostButton();
-      showView('view-landing');
-    }
-
-    function renderTvUI() {
-      document.getElementById('tv-vinyl').classList.toggle('vinyl-paused', !hostState.playing);
-      const ans = document.getElementById('tv-answer-box');
-      if (hostState.showAnswer && hostState.currentQ) {
-        ans.classList.remove('hidden');
-        document.getElementById('tv-ans-year').textContent = hostState.currentQ.year;
-        document.getElementById('tv-ans-title').textContent = hostState.currentQ.title;
-        document.getElementById('tv-status').textContent = '';
-      } else {
-        ans.classList.add('hidden');
-        document.getElementById('tv-status').textContent = hostState.currentQ ? `Fråga #${hostState.roundId}` : 'Redo för nästa låt!';
-      }
-
-      const pCount = Object.keys(hostState.players || {}).length;
-      const aCount = hostState.mode === 'year'
-        ? Object.keys(hostState.guesses || {}).length
-        : Object.keys(hostState.placements || {}).length;
-      document.getElementById('tv-answered-count').textContent =
-        (hostState.mode !== 'buzzer' && pCount) ? `${aCount} / ${pCount} lag har svarat` : '';
-
-      const buzzOv = document.getElementById('tv-buzzer-overlay');
-      if (hostState.buzzerWinner) {
-        buzzOv.classList.remove('hidden');
-        const p = hostState.players?.[hostState.buzzerWinner.playerId];
-        document.getElementById('tv-buzzer-name').textContent = `${p?.avatar || '🚨'} ${p?.name || hostState.buzzerWinner.name}`;
-      } else {
-        buzzOv.classList.add('hidden');
       }
 
       if (hostState.showPodium && !lastShownPodium) {
