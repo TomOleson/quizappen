@@ -716,7 +716,6 @@
     selectedAvatar = playerAvatar;
 
     let roomRef = null;
-    let connRef = null;
     let isFirebaseOnline = false;
     let hostRoomStatus = 'idle'; // 'idle' | 'connecting' | 'live' | 'error'
     let hostServerErrorMsg = '';
@@ -724,9 +723,53 @@
     let playerJoinedConfirmed = false;
     let playerConnError = '';
     let refCardChoices = [];
-// ... existing code ... -->
+
+    function createInitialHostState() {
+      return {
+        mode: 'timeline',
+        category: 'ALL',
+        roundId: 0,
+        scoredRoundId: 0,
+        currentQ: null,
+        showAnswer: false,
+        showPodium: false,
+        playing: false,
+        usedIds: [],
+        buzzerWinner: null,
+        players: {},
+        guesses: {},
+        placements: {},
+        roundResults: {}
+      };
+    }
+    let hostState = createInitialHostState();
+    let prevHostSnapshot = null;
+    let audio = document.getElementById('audio-player');
+    let audioReqId = 0;
+    let wakeLock = null;
+    let lastShownPodium = false;
+    let lastPlayerRoundId = -1;
+
+    // Lyssna på Firebase-anslutningsstatus (.info/connected)
+    if (db) {
+      db.ref('.info/connected').on('value', snap => {
+        isFirebaseOnline = !!snap.val();
+        updateConnectionIndicators();
+      });
+    }
+
+    function showHostDbError(msg) {
+      const box = document.getElementById('host-db-error');
+      if (!box) return;
+      if (msg) {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
     function updateConnectionIndicators() {
-      // Host indicator
       const dot = document.getElementById('host-conn-dot');
       const lbl = document.getElementById('host-conn-label');
       if (dot && lbl) {
@@ -744,7 +787,6 @@
       if (role === 'host') {
         renderHostServerBanner();
       }
-      // Player indicator
       if (role === 'player') {
         renderPlayerConnectionBanner();
       }
@@ -818,29 +860,949 @@
         btn.classList.add('hidden');
       }
     }
-// ... existing code ... -->
-    // =========================================================
-    // INIT
-    // =========================================================
-    (function init() {
-      renderAvatarPicker('join-avatar-picker', selectedAvatar, 'pickJoinAvatar');
-      if (playerName) document.getElementById('join-name').value = playerName;
-      updateResumeHostButton();
 
-      const params = new URLSearchParams(window.location.search);
-      const tvParam = params.get('tv');
-      const roomParam = params.get('room');
-      if (tvParam) {
-        openTvMode(tvParam.trim().toUpperCase());
-      } else if (roomParam) {
-        const cleanRoom = roomParam.trim().toUpperCase();
-        document.getElementById('join-room').value = cleanRoom;
-        document.getElementById('tv-room-input').value = cleanRoom;
+    // =========================================================
+    // INBYGGT HITSTER-PAKET (110 LÅTAR) & IMPORTERADE LÅTAR
+    // =========================================================
+    const HITSTER_PACK = [
+      { id: 1001, year: 1976, title: "ABBA – Dancing Queen", category: "Hitster / Hits", deezerQuery: 'artist:"ABBA" track:"Dancing Queen"', fallbackQuery: "ABBA Dancing Queen", start: 0, end: 30 },
+      { id: 1002, year: 1975, title: "Queen – Bohemian Rhapsody", category: "Hitster / Hits", deezerQuery: 'artist:"Queen" track:"Bohemian Rhapsody"', fallbackQuery: "Queen Bohemian Rhapsody", start: 0, end: 30 },
+      { id: 1003, year: 1982, title: "Michael Jackson – Billie Jean", category: "Hitster / Hits", deezerQuery: 'artist:"Michael Jackson" track:"Billie Jean"', fallbackQuery: "Michael Jackson Billie Jean", start: 0, end: 30 },
+      { id: 1004, year: 1985, title: "a-ha – Take On Me", category: "Hitster / Hits", deezerQuery: 'artist:"a-ha" track:"Take On Me"', fallbackQuery: "a-ha Take On Me", start: 0, end: 30 },
+      { id: 1005, year: 1982, title: "Toto – Africa", category: "Hitster / Hits", deezerQuery: 'artist:"Toto" track:"Africa"', fallbackQuery: "Toto Africa", start: 0, end: 30 },
+      { id: 1006, year: 1987, title: "Whitney Houston – I Wanna Dance with Somebody", category: "Hitster / Hits", deezerQuery: 'artist:"Whitney Houston" track:"I Wanna Dance with Somebody"', fallbackQuery: "Whitney Houston I Wanna Dance with Somebody", start: 0, end: 30 },
+      { id: 1007, year: 1991, title: "Nirvana – Smells Like Teen Spirit", category: "Hitster / Hits", deezerQuery: 'artist:"Nirvana" track:"Smells Like Teen Spirit"', fallbackQuery: "Nirvana Smells Like Teen Spirit", start: 0, end: 30 },
+      { id: 1008, year: 1995, title: "Oasis – Wonderwall", category: "Hitster / Hits", deezerQuery: 'artist:"Oasis" track:"Wonderwall"', fallbackQuery: "Oasis Wonderwall", start: 0, end: 30 },
+      { id: 1009, year: 1998, title: "Britney Spears – ...Baby One More Time", category: "Hitster / Hits", deezerQuery: 'artist:"Britney Spears" track:"Baby One More Time"', fallbackQuery: "Britney Spears Baby One More Time", start: 0, end: 30 },
+      { id: 1010, year: 1999, title: "Backstreet Boys – I Want It That Way", category: "Hitster / Hits", deezerQuery: 'artist:"Backstreet Boys" track:"I Want It That Way"', fallbackQuery: "Backstreet Boys I Want It That Way", start: 0, end: 30 },
+      { id: 1011, year: 1989, title: "Roxette – The Look", category: "Hitster / Hits", deezerQuery: 'artist:"Roxette" track:"The Look"', fallbackQuery: "Roxette The Look", start: 0, end: 30 },
+      { id: 1012, year: 1992, title: "Ace of Base – All That She Wants", category: "Hitster / Hits", deezerQuery: 'artist:"Ace of Base" track:"All That She Wants"', fallbackQuery: "Ace of Base All That She Wants", start: 0, end: 30 },
+      { id: 1013, year: 1980, title: "Gyllene Tider – Flickorna på TV2", category: "Hitster / Hits", deezerQuery: 'artist:"Gyllene Tider" track:"Flickorna på TV2"', fallbackQuery: "Gyllene Tider Flickorna på TV2", start: 0, end: 30 },
+      { id: 1014, year: 1979, title: "Ted Gärdestad – Satellit", category: "Hitster / Hits", deezerQuery: 'artist:"Ted Gärdestad" track:"Satellit"', fallbackQuery: "Ted Gärdestad Satellit", start: 0, end: 30 },
+      { id: 1015, year: 1983, title: "Carola – Främling", category: "Hitster / Hits", deezerQuery: 'artist:"Carola" track:"Främling"', fallbackQuery: "Carola Främling", start: 0, end: 30 },
+      { id: 1016, year: 2000, title: "Håkan Hellström – Känn ingen sorg för mig Göteborg", category: "Hitster / Hits", deezerQuery: 'artist:"Håkan Hellström" track:"Känn ingen sorg för mig Göteborg"', fallbackQuery: "Håkan Hellström Känn ingen sorg", start: 0, end: 30 },
+      { id: 1017, year: 2002, title: "Kent – Dom andra", category: "Hitster / Hits", deezerQuery: 'artist:"Kent" track:"Dom andra"', fallbackQuery: "Kent Dom andra", start: 0, end: 30 },
+      { id: 1018, year: 2011, title: "Veronica Maggio – Jag kommer", category: "Hitster / Hits", deezerQuery: 'artist:"Veronica Maggio" track:"Jag kommer"', fallbackQuery: "Veronica Maggio Jag kommer", start: 0, end: 30 },
+      { id: 1019, year: 2010, title: "Robyn – Dancing On My Own", category: "Hitster / Hits", deezerQuery: 'artist:"Robyn" track:"Dancing On My Own"', fallbackQuery: "Robyn Dancing On My Own", start: 0, end: 30 },
+      { id: 1020, year: 2013, title: "Avicii – Wake Me Up", category: "Hitster / Hits", deezerQuery: 'artist:"Avicii" track:"Wake Me Up"', fallbackQuery: "Avicii Wake Me Up", start: 0, end: 30 },
+      { id: 1021, year: 2003, title: "Outkast – Hey Ya!", category: "Hitster / Hits", deezerQuery: 'artist:"Outkast" track:"Hey Ya!"', fallbackQuery: "Outkast Hey Ya", start: 0, end: 30 },
+      { id: 1022, year: 2008, title: "Lady Gaga – Poker Face", category: "Hitster / Hits", deezerQuery: 'artist:"Lady Gaga" track:"Poker Face"', fallbackQuery: "Lady Gaga Poker Face", start: 0, end: 30 },
+      { id: 1023, year: 2013, title: "Daft Punk – Get Lucky", category: "Hitster / Hits", deezerQuery: 'artist:"Daft Punk" track:"Get Lucky"', fallbackQuery: "Daft Punk Get Lucky", start: 0, end: 30 },
+      { id: 1024, year: 2019, title: "The Weeknd – Blinding Lights", category: "Hitster / Hits", deezerQuery: 'artist:"The Weeknd" track:"Blinding Lights"', fallbackQuery: "The Weeknd Blinding Lights", start: 0, end: 30 },
+      { id: 1025, year: 2020, title: "Dua Lipa – Levitating", category: "Hitster / Hits", deezerQuery: 'artist:"Dua Lipa" track:"Levitating"', fallbackQuery: "Dua Lipa Levitating", start: 0, end: 30 },
+      { id: 1026, year: 1978, title: "Earth, Wind & Fire – September", category: "Hitster / Hits", deezerQuery: 'artist:"Earth, Wind & Fire" track:"September"', fallbackQuery: "Earth Wind Fire September", start: 0, end: 30 },
+      { id: 1027, year: 1977, title: "Fleetwood Mac – Dreams", category: "Hitster / Hits", deezerQuery: 'artist:"Fleetwood Mac" track:"Dreams"', fallbackQuery: "Fleetwood Mac Dreams", start: 0, end: 30 },
+      { id: 1028, year: 1969, title: "Creedence Clearwater Revival – Fortunate Son", category: "Hitster / Hits", deezerQuery: 'artist:"Creedence Clearwater Revival" track:"Fortunate Son"', fallbackQuery: "Creedence Fortunate Son", start: 0, end: 30 },
+      { id: 1029, year: 1967, title: "Aretha Franklin – Respect", category: "Hitster / Hits", deezerQuery: 'artist:"Aretha Franklin" track:"Respect"', fallbackQuery: "Aretha Franklin Respect", start: 0, end: 30 },
+      { id: 1030, year: 2015, title: "Zara Larsson – Lush Life", category: "Hitster / Hits", deezerQuery: 'artist:"Zara Larsson" track:"Lush Life"', fallbackQuery: "Zara Larsson Lush Life", start: 0, end: 30 },
+      { id: 1031, year: 1989, title: "Technotronic – Pump Up the Jam", category: "Hitster / Hits", deezerQuery: 'artist:"Technotronic" track:"Pump Up the Jam"', fallbackQuery: "Technotronic Pump Up the Jam", start: 0, end: 30 },
+      { id: 1032, year: 1982, title: "The Weather Girls – It's Raining Men", category: "Hitster / Hits", deezerQuery: 'artist:"The Weather Girls" track:"It\'s Raining Men"', fallbackQuery: "Weather Girls Its Raining Men", start: 0, end: 30 },
+      { id: 1033, year: 1978, title: "Gloria Gaynor – I Will Survive", category: "Hitster / Hits", deezerQuery: 'artist:"Gloria Gaynor" track:"I Will Survive"', fallbackQuery: "Gloria Gaynor I Will Survive", start: 0, end: 30 },
+      { id: 1034, year: 1978, title: "Village People – Y.M.C.A.", category: "Hitster / Hits", deezerQuery: 'artist:"Village People" track:"Y.M.C.A."', fallbackQuery: "Village People YMCA", start: 0, end: 30 },
+      { id: 1035, year: 1977, title: "Bee Gees – Stayin' Alive", category: "Hitster / Hits", deezerQuery: 'artist:"Bee Gees" track:"Stayin\' Alive"', fallbackQuery: "Bee Gees Stayin Alive", start: 0, end: 30 },
+      { id: 1036, year: 1979, title: "ABBA – Gimme! Gimme! Gimme! (A Man After Midnight)", category: "Hitster / Hits", deezerQuery: 'artist:"ABBA" track:"Gimme! Gimme! Gimme!"', fallbackQuery: "ABBA Gimme Gimme Gimme", start: 0, end: 30 },
+      { id: 1037, year: 1980, title: "ABBA – The Winner Takes It All", category: "Hitster / Hits", deezerQuery: 'artist:"ABBA" track:"The Winner Takes It All"', fallbackQuery: "ABBA The Winner Takes It All", start: 0, end: 30 },
+      { id: 1038, year: 1974, title: "ABBA – Waterloo", category: "Hitster / Hits", deezerQuery: 'artist:"ABBA" track:"Waterloo"', fallbackQuery: "ABBA Waterloo", start: 0, end: 30 },
+      { id: 1039, year: 1983, title: "Eurythmics – Sweet Dreams (Are Made of This)", category: "Hitster / Hits", deezerQuery: 'artist:"Eurythmics" track:"Sweet Dreams"', fallbackQuery: "Eurythmics Sweet Dreams", start: 0, end: 30 },
+      { id: 1040, year: 1984, title: "Wham! – Wake Me Up Before You Go-Go", category: "Hitster / Hits", deezerQuery: 'artist:"Wham!" track:"Wake Me Up Before You Go-Go"', fallbackQuery: "Wham Wake Me Up Before You Go Go", start: 0, end: 30 },
+      { id: 1041, year: 1984, title: "Madonna – Like a Virgin", category: "Hitster / Hits", deezerQuery: 'artist:"Madonna" track:"Like a Virgin"', fallbackQuery: "Madonna Like a Virgin", start: 0, end: 30 },
+      { id: 1042, year: 1989, title: "Madonna – Like a Prayer", category: "Hitster / Hits", deezerQuery: 'artist:"Madonna" track:"Like a Prayer"', fallbackQuery: "Madonna Like a Prayer", start: 0, end: 30 },
+      { id: 1043, year: 1983, title: "Cyndi Lauper – Girls Just Want to Have Fun", category: "Hitster / Hits", deezerQuery: 'artist:"Cyndi Lauper" track:"Girls Just Want to Have Fun"', fallbackQuery: "Cyndi Lauper Girls Just Want to Have Fun", start: 0, end: 30 },
+      { id: 1044, year: 1986, title: "Bon Jovi – Livin' on a Prayer", category: "Hitster / Hits", deezerQuery: 'artist:"Bon Jovi" track:"Livin\' on a Prayer"', fallbackQuery: "Bon Jovi Livin on a Prayer", start: 0, end: 30 },
+      { id: 1045, year: 1987, title: "Guns N' Roses – Sweet Child O' Mine", category: "Hitster / Hits", deezerQuery: 'artist:"Guns N\' Roses" track:"Sweet Child O\' Mine"', fallbackQuery: "Guns N Roses Sweet Child O Mine", start: 0, end: 30 },
+      { id: 1046, year: 1980, title: "AC/DC – Back in Black", category: "Hitster / Hits", deezerQuery: 'artist:"AC/DC" track:"Back in Black"', fallbackQuery: "AC DC Back in Black", start: 0, end: 30 },
+      { id: 1047, year: 1981, title: "Journey – Don't Stop Believin'", category: "Hitster / Hits", deezerQuery: 'artist:"Journey" track:"Don\'t Stop Believin\'"', fallbackQuery: "Journey Dont Stop Believin", start: 0, end: 30 },
+      { id: 1048, year: 1983, title: "The Police – Every Breath You Take", category: "Hitster / Hits", deezerQuery: 'artist:"The Police" track:"Every Breath You Take"', fallbackQuery: "The Police Every Breath You Take", start: 0, end: 30 },
+      { id: 1049, year: 1984, title: "Prince – Purple Rain", category: "Hitster / Hits", deezerQuery: 'artist:"Prince" track:"Purple Rain"', fallbackQuery: "Prince Purple Rain", start: 0, end: 30 },
+      { id: 1050, year: 1986, title: "Europe – The Final Countdown", category: "Hitster / Hits", deezerQuery: 'artist:"Europe" track:"The Final Countdown"', fallbackQuery: "Europe The Final Countdown", start: 0, end: 30 },
+      { id: 1051, year: 1987, title: "Rick Astley – Never Gonna Give You Up", category: "Hitster / Hits", deezerQuery: 'artist:"Rick Astley" track:"Never Gonna Give You Up"', fallbackQuery: "Rick Astley Never Gonna Give You Up", start: 0, end: 30 },
+      { id: 1052, year: 1981, title: "Soft Cell – Tainted Love", category: "Hitster / Hits", deezerQuery: 'artist:"Soft Cell" track:"Tainted Love"', fallbackQuery: "Soft Cell Tainted Love", start: 0, end: 30 },
+      { id: 1053, year: 1984, title: "Alphaville – Forever Young", category: "Hitster / Hits", deezerQuery: 'artist:"Alphaville" track:"Forever Young"', fallbackQuery: "Alphaville Forever Young", start: 0, end: 30 },
+      { id: 1054, year: 1990, title: "Vanilla Ice – Ice Ice Baby", category: "Hitster / Hits", deezerQuery: 'artist:"Vanilla Ice" track:"Ice Ice Baby"', fallbackQuery: "Vanilla Ice Ice Ice Baby", start: 0, end: 30 },
+      { id: 1055, year: 1990, title: "MC Hammer – U Can't Touch This", category: "Hitster / Hits", deezerQuery: 'artist:"MC Hammer" track:"U Can\'t Touch This"', fallbackQuery: "MC Hammer U Cant Touch This", start: 0, end: 30 },
+      { id: 1056, year: 1993, title: "Haddaway – What Is Love", category: "Hitster / Hits", deezerQuery: 'artist:"Haddaway" track:"What Is Love"', fallbackQuery: "Haddaway What Is Love", start: 0, end: 30 },
+      { id: 1057, year: 1996, title: "Spice Girls – Wannabe", category: "Hitster / Hits", deezerQuery: 'artist:"Spice Girls" track:"Wannabe"', fallbackQuery: "Spice Girls Wannabe", start: 0, end: 30 },
+      { id: 1058, year: 1997, title: "Aqua – Barbie Girl", category: "Hitster / Hits", deezerQuery: 'artist:"Aqua" track:"Barbie Girl"', fallbackQuery: "Aqua Barbie Girl", start: 0, end: 30 },
+      { id: 1059, year: 1998, title: "Cher – Believe", category: "Hitster / Hits", deezerQuery: 'artist:"Cher" track:"Believe"', fallbackQuery: "Cher Believe", start: 0, end: 30 },
+      { id: 1060, year: 1999, title: "Eiffel 65 – Blue (Da Ba Dee)", category: "Hitster / Hits", deezerQuery: 'artist:"Eiffel 65" track:"Blue"', fallbackQuery: "Eiffel 65 Blue Da Ba Dee", start: 0, end: 30 },
+      { id: 1061, year: 1999, title: "Lou Bega – Mambo No. 5", category: "Hitster / Hits", deezerQuery: 'artist:"Lou Bega" track:"Mambo No. 5"', fallbackQuery: "Lou Bega Mambo No 5", start: 0, end: 30 },
+      { id: 1062, year: 1999, title: "Darude – Sandstorm", category: "Hitster / Hits", deezerQuery: 'artist:"Darude" track:"Sandstorm"', fallbackQuery: "Darude Sandstorm", start: 0, end: 30 },
+      { id: 1063, year: 1994, title: "Rednex – Cotton Eye Joe", category: "Hitster / Hits", deezerQuery: 'artist:"Rednex" track:"Cotton Eye Joe"', fallbackQuery: "Rednex Cotton Eye Joe", start: 0, end: 30 },
+      { id: 1064, year: 1992, title: "Dr. Alban – It's My Life", category: "Hitster / Hits", deezerQuery: 'artist:"Dr. Alban" track:"It\'s My Life"', fallbackQuery: "Dr Alban Its My Life", start: 0, end: 30 },
+      { id: 1065, year: 1995, title: "Coolio – Gangsta's Paradise", category: "Hitster / Hits", deezerQuery: 'artist:"Coolio" track:"Gangsta\'s Paradise"', fallbackQuery: "Coolio Gangstas Paradise", start: 0, end: 30 },
+      { id: 1066, year: 1997, title: "Hanson – MMMBop", category: "Hitster / Hits", deezerQuery: 'artist:"Hanson" track:"MMMBop"', fallbackQuery: "Hanson MMMBop", start: 0, end: 30 },
+      { id: 1067, year: 1996, title: "Los del Río – Macarena", category: "Hitster / Hits", deezerQuery: 'artist:"Los del Río" track:"Macarena"', fallbackQuery: "Los del Rio Macarena", start: 0, end: 30 },
+      { id: 1068, year: 1991, title: "R.E.M. – Losing My Religion", category: "Hitster / Hits", deezerQuery: 'artist:"R.E.M." track:"Losing My Religion"', fallbackQuery: "REM Losing My Religion", start: 0, end: 30 },
+      { id: 1069, year: 1994, title: "Green Day – Basket Case", category: "Hitster / Hits", deezerQuery: 'artist:"Green Day" track:"Basket Case"', fallbackQuery: "Green Day Basket Case", start: 0, end: 30 },
+      { id: 1070, year: 1997, title: "Céline Dion – My Heart Will Go On", category: "Hitster / Hits", deezerQuery: 'artist:"Céline Dion" track:"My Heart Will Go On"', fallbackQuery: "Celine Dion My Heart Will Go On", start: 0, end: 30 },
+      { id: 1071, year: 2001, title: "Kylie Minogue – Can't Get You Out of My Head", category: "Hitster / Hits", deezerQuery: 'artist:"Kylie Minogue" track:"Can\'t Get You Out of My Head"', fallbackQuery: "Kylie Minogue Cant Get You Out of My Head", start: 0, end: 30 },
+      { id: 1072, year: 2002, title: "Eminem – Lose Yourself", category: "Hitster / Hits", deezerQuery: 'artist:"Eminem" track:"Lose Yourself"', fallbackQuery: "Eminem Lose Yourself", start: 0, end: 30 },
+      { id: 1073, year: 2003, title: "Beyoncé – Crazy in Love", category: "Hitster / Hits", deezerQuery: 'artist:"Beyoncé" track:"Crazy in Love"', fallbackQuery: "Beyonce Crazy in Love", start: 0, end: 30 },
+      { id: 1074, year: 2003, title: "The Killers – Mr. Brightside", category: "Hitster / Hits", deezerQuery: 'artist:"The Killers" track:"Mr. Brightside"', fallbackQuery: "The Killers Mr Brightside", start: 0, end: 30 },
+      { id: 1075, year: 2004, title: "Usher – Yeah!", category: "Hitster / Hits", deezerQuery: 'artist:"Usher" track:"Yeah!"', fallbackQuery: "Usher Yeah", start: 0, end: 30 },
+      { id: 1076, year: 2005, title: "Madonna – Hung Up", category: "Hitster / Hits", deezerQuery: 'artist:"Madonna" track:"Hung Up"', fallbackQuery: "Madonna Hung Up", start: 0, end: 30 },
+      { id: 1077, year: 2006, title: "Shakira – Hips Don't Lie", category: "Hitster / Hits", deezerQuery: 'artist:"Shakira" track:"Hips Don\'t Lie"', fallbackQuery: "Shakira Hips Dont Lie", start: 0, end: 30 },
+      { id: 1078, year: 2007, title: "Rihanna – Umbrella", category: "Hitster / Hits", deezerQuery: 'artist:"Rihanna" track:"Umbrella"', fallbackQuery: "Rihanna Umbrella", start: 0, end: 30 },
+      { id: 1079, year: 2008, title: "Coldplay – Viva La Vida", category: "Hitster / Hits", deezerQuery: 'artist:"Coldplay" track:"Viva La Vida"', fallbackQuery: "Coldplay Viva La Vida", start: 0, end: 30 },
+      { id: 1080, year: 2009, title: "Black Eyed Peas – I Gotta Feeling", category: "Hitster / Hits", deezerQuery: 'artist:"Black Eyed Peas" track:"I Gotta Feeling"', fallbackQuery: "Black Eyed Peas I Gotta Feeling", start: 0, end: 30 },
+      { id: 1081, year: 2012, title: "Loreen – Euphoria", category: "Hitster / Hits", deezerQuery: 'artist:"Loreen" track:"Euphoria"', fallbackQuery: "Loreen Euphoria", start: 0, end: 30 },
+      { id: 1082, year: 2011, title: "Adele – Rolling in the Deep", category: "Hitster / Hits", deezerQuery: 'artist:"Adele" track:"Rolling in the Deep"', fallbackQuery: "Adele Rolling in the Deep", start: 0, end: 30 },
+      { id: 1083, year: 2011, title: "LMFAO – Party Rock Anthem", category: "Hitster / Hits", deezerQuery: 'artist:"LMFAO" track:"Party Rock Anthem"', fallbackQuery: "LMFAO Party Rock Anthem", start: 0, end: 30 },
+      { id: 1084, year: 2012, title: "Carly Rae Jepsen – Call Me Maybe", category: "Hitster / Hits", deezerQuery: 'artist:"Carly Rae Jepsen" track:"Call Me Maybe"', fallbackQuery: "Carly Rae Jepsen Call Me Maybe", start: 0, end: 30 },
+      { id: 1085, year: 2012, title: "PSY – Gangnam Style", category: "Hitster / Hits", deezerQuery: 'artist:"PSY" track:"Gangnam Style"', fallbackQuery: "PSY Gangnam Style", start: 0, end: 30 },
+      { id: 1086, year: 2014, title: "Mark Ronson ft. Bruno Mars – Uptown Funk", category: "Hitster / Hits", deezerQuery: 'artist:"Mark Ronson" track:"Uptown Funk"', fallbackQuery: "Mark Ronson Bruno Mars Uptown Funk", start: 0, end: 30 },
+      { id: 1087, year: 2014, title: "Taylor Swift – Shake It Off", category: "Hitster / Hits", deezerQuery: 'artist:"Taylor Swift" track:"Shake It Off"', fallbackQuery: "Taylor Swift Shake It Off", start: 0, end: 30 },
+      { id: 1088, year: 2015, title: "Justin Bieber – Sorry", category: "Hitster / Hits", deezerQuery: 'artist:"Justin Bieber" track:"Sorry"', fallbackQuery: "Justin Bieber Sorry", start: 0, end: 30 },
+      { id: 1089, year: 2017, title: "Ed Sheeran – Shape of You", category: "Hitster / Hits", deezerQuery: 'artist:"Ed Sheeran" track:"Shape of You"', fallbackQuery: "Ed Sheeran Shape of You", start: 0, end: 30 },
+      { id: 1090, year: 2017, title: "Luis Fonsi & Daddy Yankee – Despacito", category: "Hitster / Hits", deezerQuery: 'artist:"Luis Fonsi" track:"Despacito"', fallbackQuery: "Luis Fonsi Despacito", start: 0, end: 30 },
+      { id: 1091, year: 2019, title: "Billie Eilish – bad guy", category: "Hitster / Hits", deezerQuery: 'artist:"Billie Eilish" track:"bad guy"', fallbackQuery: "Billie Eilish bad guy", start: 0, end: 30 },
+      { id: 1092, year: 2019, title: "Tones and I – Dance Monkey", category: "Hitster / Hits", deezerQuery: 'artist:"Tones and I" track:"Dance Monkey"', fallbackQuery: "Tones and I Dance Monkey", start: 0, end: 30 },
+      { id: 1093, year: 2021, title: "Elton John & Dua Lipa – Cold Heart", category: "Hitster / Hits", deezerQuery: 'artist:"Elton John" track:"Cold Heart"', fallbackQuery: "Elton John Dua Lipa Cold Heart", start: 0, end: 30 },
+      { id: 1094, year: 2022, title: "Harry Styles – As It Was", category: "Hitster / Hits", deezerQuery: 'artist:"Harry Styles" track:"As It Was"', fallbackQuery: "Harry Styles As It Was", start: 0, end: 30 },
+      { id: 1095, year: 2023, title: "Miley Cyrus – Flowers", category: "Hitster / Hits", deezerQuery: 'artist:"Miley Cyrus" track:"Flowers"', fallbackQuery: "Miley Cyrus Flowers", start: 0, end: 30 },
+      { id: 1096, year: 1964, title: "The Temptations – My Girl", category: "Hitster / Hits", deezerQuery: 'artist:"The Temptations" track:"My Girl"', fallbackQuery: "The Temptations My Girl", start: 0, end: 30 },
+      { id: 1097, year: 1966, title: "The Beach Boys – Good Vibrations", category: "Hitster / Hits", deezerQuery: 'artist:"The Beach Boys" track:"Good Vibrations"', fallbackQuery: "The Beach Boys Good Vibrations", start: 0, end: 30 },
+      { id: 1098, year: 1957, title: "Elvis Presley – Jailhouse Rock", category: "Hitster / Hits", deezerQuery: 'artist:"Elvis Presley" track:"Jailhouse Rock"', fallbackQuery: "Elvis Presley Jailhouse Rock", start: 0, end: 30 },
+      { id: 1099, year: 1965, title: "The Rolling Stones – (I Can't Get No) Satisfaction", category: "Hitster / Hits", deezerQuery: 'artist:"The Rolling Stones" track:"Satisfaction"', fallbackQuery: "Rolling Stones Satisfaction", start: 0, end: 30 },
+      { id: 1100, year: 1970, title: "Simon & Garfunkel – Bridge Over Troubled Water", category: "Hitster / Hits", deezerQuery: 'artist:"Simon & Garfunkel" track:"Bridge Over Troubled Water"', fallbackQuery: "Simon Garfunkel Bridge Over Troubled Water", start: 0, end: 30 },
+      { id: 1101, year: 1983, title: "Elton John – I'm Still Standing", category: "Hitster / Hits", deezerQuery: 'artist:"Elton John" track:"I\'m Still Standing"', fallbackQuery: "Elton John Im Still Standing", start: 0, end: 30 },
+      { id: 1102, year: 1978, title: "Boney M. – Rasputin", category: "Hitster / Hits", deezerQuery: 'artist:"Boney M." track:"Rasputin"', fallbackQuery: "Boney M Rasputin", start: 0, end: 30 },
+      { id: 1103, year: 1982, title: "Tomas Ledin – Sommaren är kort", category: "Hitster / Hits", deezerQuery: 'artist:"Tomas Ledin" track:"Sommaren är kort"', fallbackQuery: "Tomas Ledin Sommaren är kort", start: 0, end: 30 },
+      { id: 1104, year: 1997, title: "Magnus Uggla – Kung för en dag", category: "Hitster / Hits", deezerQuery: 'artist:"Magnus Uggla" track:"Kung för en dag"', fallbackQuery: "Magnus Uggla Kung för en dag", start: 0, end: 30 },
+      { id: 1105, year: 1982, title: "Gyllene Tider – Sommartider", category: "Hitster / Hits", deezerQuery: 'artist:"Gyllene Tider" track:"Sommartider"', fallbackQuery: "Gyllene Tider Sommartider", start: 0, end: 30 },
+      { id: 1106, year: 1992, title: "Orup – Magaluf", category: "Hitster / Hits", deezerQuery: 'artist:"Orup" track:"Magaluf"', fallbackQuery: "Orup Magaluf", start: 0, end: 30 },
+      { id: 1107, year: 1994, title: "Nordman – Vandraren", category: "Hitster / Hits", deezerQuery: 'artist:"Nordman" track:"Vandraren"', fallbackQuery: "Nordman Vandraren", start: 0, end: 30 },
+      { id: 1108, year: 1999, title: "Markoolio – Millenium 2", category: "Hitster / Hits", deezerQuery: 'artist:"Markoolio" track:"Millenium 2"', fallbackQuery: "Markoolio Millenium 2", start: 0, end: 30 },
+      { id: 1109, year: 2006, title: "Basshunter – Boten Anna", category: "Hitster / Hits", deezerQuery: 'artist:"Basshunter" track:"Boten Anna"', fallbackQuery: "Basshunter Boten Anna", start: 0, end: 30 },
+      { id: 1110, year: 2015, title: "Måns Zelmerlöw – Heroes", category: "Hitster / Hits", deezerQuery: 'artist:"Måns Zelmerlöw" track:"Heroes"', fallbackQuery: "Måns Zelmerlöw Heroes", start: 0, end: 30 }
+    ];
+
+    const BASE_CATEGORIES = [
+      { value: 'ALL', label: 'Alla kategorier' },
+      { value: 'Hitster / Hits', label: '🎵 Hitster / Hits (110)' },
+      { value: 'Svenskt', label: 'Svenskt' },
+      { value: 'TV-serie', label: 'TV-serie' },
+      { value: 'Film', label: 'Film' },
+      { value: 'TV-spel', label: 'TV-spel' },
+      { value: 'Historia/Viral', label: 'Historia/Viral' }
+    ];
+
+    function loadLocalCustomQuestions() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('oq_custom_questions') || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch (e) {
+        return [];
       }
-    })();
+    }
+
+    function saveLocalCustomQuestions(list) {
+      try {
+        localStorage.setItem('oq_custom_questions', JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    let customQuestions = loadLocalCustomQuestions();
+    let lastDeezerPlaylistResults = [];
+    let importBusy = false;
+    let itunesSkipUntil = 0;
+    let itunesFailStreak = 0;
+
+    function syncCategorySelect() {
+      const sel = document.getElementById('host-category');
+      if (!sel) return;
+      const baseSet = new Set(BASE_CATEGORIES.map(c => c.value));
+      const customCats = [...new Set(customQuestions.map(q => q.category || 'Importerade'))].filter(c => !baseSet.has(c));
+
+      const options = [
+        BASE_CATEGORIES[0],
+        BASE_CATEGORIES[1],
+        ...customCats.map(c => ({
+          value: c,
+          label: `📥 ${c} (${customQuestions.filter(q => (q.category || 'Importerade') === c).length})`
+        })),
+        ...BASE_CATEGORIES.slice(2)
+      ];
+
+      sel.innerHTML = options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+      if (!options.some(o => o.value === hostState.category)) {
+        hostState.category = 'ALL';
+      }
+      sel.value = hostState.category;
+    }
+
+    if (db) {
+      db.ref('rooms/__library/customQuestions').on('value', snap => {
+        const val = snap.val();
+        const remoteList = val ? Object.values(val) : [];
+        if (remoteList.length) {
+          const byKey = new Map();
+          [...customQuestions, ...remoteList].forEach(q => {
+            if (!q || !q.title) return;
+            const key = `${(q.category || 'Importerade').toLowerCase()}::${q.title.toLowerCase()}`;
+            if (!byKey.has(key)) byKey.set(key, q);
+          });
+          customQuestions = Array.from(byKey.values());
+          saveLocalCustomQuestions(customQuestions);
+        }
+        const savedCountEl = document.getElementById('import-saved-count');
+        if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
+        syncCategorySelect();
+        if (role === 'host') renderHostUI();
+      }, err => {
+        console.warn('Kunde inte läsa delat låtbibliotek, använder lokal lagring:', err);
+      });
+    }
+
+    function getAllQuestions() {
+      return [...(window.DEFAULT_QUESTIONS || []), ...HITSTER_PACK, ...customQuestions];
+    }
+
+    // Normaliserar Firebase-data (eftersom tomma objekt/listor tas bort av Firebase)
+    function normalizeRoomSnapshot(val) {
+      return {
+        mode: val.mode || 'timeline',
+        category: val.category || 'ALL',
+        roundId: val.roundId || 0,
+        scoredRoundId: val.scoredRoundId || 0,
+        currentQ: val.currentQ || null,
+        showAnswer: !!val.showAnswer,
+        showPodium: !!val.showPodium,
+        playing: !!val.playing,
+        usedIds: Array.isArray(val.usedIds) ? val.usedIds : [],
+        buzzerWinner: val.buzzerWinner || null,
+        players: val.players || {},
+        guesses: val.guesses || {},
+        placements: val.placements || {},
+        roundResults: val.roundResults || {}
+      };
+    }
 
     // =========================================================
-    // HOST LOGIC
+    // AUDIO CLIP BOUNDARIES (start / end) & SYNC
+    // =========================================================
+    audio.addEventListener('timeupdate', () => {
+      if (role !== 'host') return;
+      const endSec = Number(hostState.currentQ?.end || 0);
+      if (endSec > 0 && !audio.paused && audio.currentTime >= endSec) {
+        audio.pause();
+        audio.currentTime = Number(hostState.currentQ?.start || 0);
+      }
+    });
+
+    audio.addEventListener('play', () => {
+      if (role !== 'host') return;
+      if (!hostState.playing) {
+        hostState.playing = true;
+        pushHostMeta();
+      }
+      renderHostUI();
+    });
+
+    audio.addEventListener('pause', () => {
+      if (role !== 'host') return;
+      if (hostState.playing) {
+        hostState.playing = false;
+        pushHostMeta();
+      }
+      renderHostUI();
+    });
+
+    audio.addEventListener('ended', () => {
+      if (role !== 'host') return;
+      audio.currentTime = Number(hostState.currentQ?.start || 0);
+      hostState.playing = false;
+      pushHostMeta();
+      renderHostUI();
+    });
+
+    // =========================================================
+    // SOUND EFFECTS (Web Audio API) & WAKE LOCK
+    // =========================================================
+    let audioCtx = null;
+    function getCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+    function playSfx(type) {
+      try {
+        const ctx = getCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'right') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now); osc.stop(now + 0.35);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.setValueAtTime(160, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'buzz') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(440, now);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now); osc.stop(now + 0.25);
+        } else if (type === 'join') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.09);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now); osc.stop(now + 0.24);
+        }
+      } catch (e) {}
+    }
+
+    function vibrate(pattern) {
+      try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && role) {
+        requestWakeLock();
+      }
+    });
+
+    function launchConfetti() {
+      const layer = document.getElementById('confetti-layer');
+      layer.innerHTML = '';
+      const colors = ['#fbbf24', '#f97316', '#ec4899', '#38bdf8', '#4ade80', '#a78bfa'];
+      for (let i = 0; i < 65; i++) {
+        const d = document.createElement('div');
+        d.className = 'confetti-piece';
+        d.style.left = Math.random() * 100 + 'vw';
+        d.style.background = colors[i % colors.length];
+        d.style.animationDelay = (Math.random() * 1.2) + 's';
+        d.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        layer.appendChild(d);
+      }
+      setTimeout(() => { layer.innerHTML = ''; }, 4500);
+    }
+
+    // =========================================================
+    // AUDIO RESOLUTION (Local -> Deezer -> Fallback -> iTunes)
+    // =========================================================
+    function loadDeezerPreview(query) {
+      return new Promise(resolve => {
+        const cbName = 'dzcb_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = url => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(url);
+        };
+        window[cbName] = data => finish(data?.data?.[0]?.preview || '');
+        s.onerror = () => finish('');
+        s.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish(''), 4500);
+      });
+    }
+
+    async function loadItunesPreview(query) {
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`);
+        if (!res.ok) return '';
+        const data = await res.json();
+        return data?.results?.[0]?.previewUrl || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function loadDeezerTrackPreview(trackId) {
+      if (!trackId) return Promise.resolve('');
+      return new Promise(resolve => {
+        const cbName = 'dztrp_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = url => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(url);
+        };
+        window[cbName] = data => finish(data?.preview || '');
+        s.onerror = () => finish('');
+        s.src = `https://api.deezer.com/track/${encodeURIComponent(trackId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish(''), 4000);
+      });
+    }
+
+    async function resolveQuestionAudio(q) {
+      if (q.audio) return q.audio;
+      if (q.deezerTrackId) {
+        const direct = await loadDeezerTrackPreview(q.deezerTrackId);
+        if (direct) return direct;
+      }
+
+      const isSwedish = q.category === 'Svenskt';
+      const queries = [q.deezerQuery, q.fallbackQuery].filter(Boolean);
+      if (!isSwedish && q.title) queries.push(q.title);
+
+      for (const query of queries) {
+        const dz = await loadDeezerPreview(query);
+        if (dz) return dz;
+      }
+
+      // Undvik breda iTunes-sökningar på svenska intros/klipp som lätt ger felträffar
+      if (!isSwedish) {
+        for (const query of [q.fallbackQuery, q.title].filter(Boolean)) {
+          const it = await loadItunesPreview(query);
+          if (it) return it;
+        }
+      }
+      return '';
+    }
+
+    // =========================================================
+    // LÅT-IMPORT (Textlista eller publik Deezer-spellista)
+    // =========================================================
+    function openImportModal() {
+      document.getElementById('import-saved-count').textContent = `${customQuestions.length} importerade låtar`;
+      if (!importBusy) document.getElementById('import-progress').classList.add('hidden');
+      document.getElementById('modal-import').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      document.getElementById('modal-import').classList.add('hidden');
+    }
+
+    function searchDeezerPlaylists(query) {
+      return new Promise(resolve => {
+        const cbName = 'dzpls_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = list => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(list);
+        };
+        window[cbName] = data => finish(data?.data || []);
+        s.onerror = () => finish([]);
+        s.src = `https://api.deezer.com/search/playlist?q=${encodeURIComponent(query)}&limit=6&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish([]), 6000);
+      });
+    }
+
+    async function uiSearchDeezerPlaylists() {
+      const q = document.getElementById('deezer-pl-query').value.trim();
+      const box = document.getElementById('deezer-pl-results');
+      if (!q) {
+        showToast('Skriv namnet på en spellista att söka efter!', 'error');
+        return;
+      }
+      box.innerHTML = '<div class="text-xs text-slate-400 py-2 text-center">Söker på Deezer...</div>';
+      const results = await searchDeezerPlaylists(q);
+      lastDeezerPlaylistResults = results;
+      if (!results.length) {
+        box.innerHTML = '<div class="text-xs text-rose-300 py-2 text-center">Inga publika spellistor hittades.</div>';
+        return;
+      }
+      box.innerHTML = results.map((pl, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${escapeHtml(pl.picture_small || '')}" alt="" class="w-9 h-9 rounded-lg object-cover bg-slate-800 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(pl.title)}</div>
+              <div class="text-[10px] text-slate-400 truncate">${escapeHtml(pl.user?.name || 'Deezer')} • ${Number(pl.nb_tracks || 0)} låtar</div>
+            </div>
+          </div>
+          <button type="button" onclick="importDeezerPlaylistFromSearch(${idx})"
+            class="btn-press shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] px-3 py-1.5 rounded-lg">
+            Hämta
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function loadDeezerPlaylistTracksPage(playlistId) {
+      return new Promise(resolve => {
+        const cbName = 'dzplt_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = list => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(list);
+        };
+        window[cbName] = data => finish(data?.data || []);
+        s.onerror = () => finish([]);
+        s.src = `https://api.deezer.com/playlist/${encodeURIComponent(playlistId)}/tracks?limit=150&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish([]), 7000);
+      });
+    }
+
+    function loadDeezerPlaylist(playlistId) {
+      return new Promise(resolve => {
+        const cbName = 'dzpl_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = res => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(res);
+        };
+        window[cbName] = async data => {
+          let tracks = data?.tracks?.data || [];
+          if ((data?.nb_tracks || 0) > tracks.length) {
+            const fullTracks = await loadDeezerPlaylistTracksPage(playlistId);
+            if (fullTracks.length > tracks.length) tracks = fullTracks;
+          }
+          finish({
+            title: data?.title || '',
+            tracks
+          });
+        };
+        s.onerror = () => finish({ title: '', tracks: [] });
+        s.src = `https://api.deezer.com/playlist/${encodeURIComponent(playlistId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish({ title: '', tracks: [] }), 7000);
+      });
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 2500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function loadDeezerTrackYear(trackId) {
+      if (!trackId) return Promise.resolve(null);
+      return new Promise(resolve => {
+        const cbName = 'dztr_' + Math.random().toString(36).slice(2, 8);
+        const s = document.createElement('script');
+        let settled = false;
+        const finish = yr => {
+          if (settled) return;
+          settled = true;
+          delete window[cbName];
+          s.remove();
+          resolve(yr);
+        };
+        window[cbName] = data => {
+          const rawDate = data?.release_date || data?.album?.release_date || '';
+          const yr = Number(rawDate.slice(0, 4));
+          finish(yr >= 1920 && yr <= 2030 ? yr : null);
+        };
+        s.onerror = () => finish(null);
+        s.src = `https://api.deezer.com/track/${encodeURIComponent(trackId)}?output=jsonp&callback=${cbName}`;
+        document.body.appendChild(s);
+        setTimeout(() => finish(null), 3500);
+      });
+    }
+
+    async function lookupMusicBrainzYear(artist, track) {
+      if (!artist || !track) return null;
+      try {
+        const cleanTrack = track.replace(/\s*\(.*?\)/g, '').replace(/\s*-\s*.*remaster.*$/i, '').trim();
+        const q = `artist:"${artist}" AND recording:"${cleanTrack}"`;
+        const res = await fetchWithTimeout(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=5`, 2500);
+        if (!res.ok) return null;
+        const data = await res.json();
+        let earliest = null;
+        for (const rec of (data?.recordings || [])) {
+          const yr = Number((rec['first-release-date'] || '').slice(0, 4));
+          if (yr >= 1920 && yr <= 2030 && (!earliest || yr < earliest)) {
+            earliest = yr;
+          }
+        }
+        return earliest;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function lookupOriginalSongMeta(rawQuery, artistHint = '', trackHint = '', deezerTrackId = null) {
+      if (Date.now() >= itunesSkipUntil) {
+        try {
+          const res = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encodeURIComponent(rawQuery)}&entity=song&limit=12`, 2400);
+          if (res.ok) {
+            itunesFailStreak = 0;
+            const data = await res.json();
+            const items = data?.results || [];
+            if (items.length) {
+              const first = items[0];
+              const baseArtist = (artistHint || first.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+              const baseTrack = (trackHint || first.trackName || '')
+                .toLowerCase()
+                .replace(/\s*[\(\[].*?[\)\]]/g, '')
+                .replace(/\s*[-–].*remaster.*$/i, '')
+                .trim();
+
+              let earliestYear = null;
+              for (const item of items) {
+                const yr = Number((item.releaseDate || '').slice(0, 4));
+                if (!yr || yr < 1920 || yr > 2030) continue;
+                const a = (item.artistName || '').toLowerCase().replace(/^the\s+/, '').trim();
+                const t = (item.trackName || '').toLowerCase();
+                const artistMatches = !baseArtist || a.includes(baseArtist.slice(0, 5)) || baseArtist.includes(a.slice(0, 5));
+                const trackMatches = !baseTrack || t.includes(baseTrack.slice(0, 5));
+                if (artistMatches && trackMatches) {
+                  if (!earliestYear || yr < earliestYear) earliestYear = yr;
+                }
+              }
+              if (!earliestYear) {
+                const fallbackYr = Number((first.releaseDate || '').slice(0, 4));
+                if (fallbackYr >= 1920 && fallbackYr <= 2030) earliestYear = fallbackYr;
+              }
+              if (earliestYear) {
+                const cleanTrack = (trackHint || first.trackName || '').replace(/\s*[-–(].*remaster.*$/i, '').trim() || first.trackName;
+                const cleanArtist = artistHint || first.artistName;
+                return {
+                  year: earliestYear,
+                  artist: cleanArtist,
+                  track: cleanTrack,
+                  title: `${cleanArtist} – ${cleanTrack}`
+                };
+              }
+            }
+          } else {
+            itunesFailStreak++;
+          }
+        } catch (e) {
+          itunesFailStreak++;
+        }
+        if (itunesFailStreak >= 3) {
+          itunesSkipUntil = Date.now() + 25000;
+        }
+      }
+
+      let fallbackYear = null;
+      if (deezerTrackId) {
+        fallbackYear = await loadDeezerTrackYear(deezerTrackId);
+      }
+      if (!fallbackYear) {
+        fallbackYear = await lookupMusicBrainzYear(artistHint, trackHint);
+      }
+      if (fallbackYear) {
+        const cleanTrack = (trackHint || rawQuery).replace(/\s*[-–(].*remaster.*$/i, '').trim();
+        return {
+          year: fallbackYear,
+          artist: artistHint,
+          track: cleanTrack,
+          title: artistHint ? `${artistHint} – ${cleanTrack}` : cleanTrack
+        };
+      }
+      return null;
+    }
+
+    async function processImportCandidates(candidates, targetCategory) {
+      if (importBusy) return;
+      importBusy = true;
+      const btn = document.getElementById('btn-run-import');
+      const prog = document.getElementById('import-progress');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      prog.classList.remove('hidden');
+
+      const categoryName = (targetCategory || 'Importerade').trim() || 'Importerade';
+      const existingTitles = new Set(
+        customQuestions
+          .filter(q => (q.category || 'Importerade') === categoryName)
+          .map(q => (q.title || '').toLowerCase())
+      );
+
+      const added = [];
+      let completed = 0;
+      const BATCH_SIZE = 5;
+
+      try {
+        prog.textContent = `Importerar till "${categoryName}" (0/${candidates.length})...`;
+
+        for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+          const slice = candidates.slice(i, i + BATCH_SIZE);
+          const batchResults = await Promise.all(slice.map(async c => {
+            let year = c.year;
+            let artist = c.artist || '';
+            let track = c.track || '';
+            let title = c.title || (artist && track ? `${artist} – ${track}` : c.query);
+
+            if (!year) {
+              const cleanTrackForSearch = track.replace(/\s*\(.*?\)/g, '').trim() || track;
+              const searchStr = (artist && cleanTrackForSearch) ? `${artist} ${cleanTrackForSearch}` : c.query;
+              const meta = await lookupOriginalSongMeta(searchStr, artist, track, c.deezerId);
+              if (!meta) return null;
+              year = meta.year;
+              artist = artist || meta.artist;
+              track = track || meta.track;
+              title = (artist && track) ? `${artist} – ${track}` : meta.title;
+            }
+
+            return {
+              year,
+              title,
+              artist,
+              track,
+              deezerId: c.deezerId || null,
+              query: c.query
+            };
+          }));
+
+          for (const res of batchResults) {
+            completed++;
+            if (!res) continue;
+            const normTitle = res.title.toLowerCase();
+            if (existingTitles.has(normTitle)) continue;
+            existingTitles.add(normTitle);
+
+            const id = 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            const cleanTrack = res.track.replace(/\s*\(.*?\)/g, '').trim() || res.track;
+            const dzQuery = (res.artist && cleanTrack) ? `artist:"${res.artist}" track:"${cleanTrack}"` : '';
+            added.push({
+              id,
+              year: res.year,
+              title: res.title,
+              category: categoryName,
+              deezerTrackId: res.deezerId || null,
+              deezerQuery: dzQuery,
+              fallbackQuery: `${res.artist} ${cleanTrack}`.trim() || res.query,
+              audio: '',
+              start: 0,
+              end: 30
+            });
+          }
+
+          prog.textContent = `Importerar till "${categoryName}" (${Math.min(completed, candidates.length)}/${candidates.length})...`;
+          if (i + BATCH_SIZE < candidates.length) {
+            await new Promise(r => setTimeout(r, 80));
+          }
+        }
+      } finally {
+        importBusy = false;
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+        prog.classList.add('hidden');
+      }
+
+      if (!added.length) {
+        showToast('Inga nya låtar att lägga till (eller så fanns listan redan).', 'error');
+        return;
+      }
+
+      customQuestions = [...customQuestions, ...added];
+      saveLocalCustomQuestions(customQuestions);
+
+      const savedCountEl = document.getElementById('import-saved-count');
+      if (savedCountEl) savedCountEl.textContent = `${customQuestions.length} importerade låtar`;
+
+      document.getElementById('import-input').value = '';
+      hostState.category = categoryName;
+      syncCategorySelect();
+      pushHostMeta();
+      renderHostUI();
+      closeImportModal();
+      showToast(`La till ${added.length} låtar i "${categoryName}"!`, 'success');
+
+      if (db) {
+        const updates = {};
+        added.forEach(q => { updates[q.id] = q; });
+        db.ref('rooms/__library/customQuestions').update(updates).catch(err => {
+          console.warn('Sparade lokalt (Firebase-synk ej tillåten):', err);
+        });
+      }
+    }
+
+    window.importDeezerPlaylistById = async (playlistId, fallbackTitle = 'Importerade') => {
+      if (importBusy) return;
+      const prog = document.getElementById('import-progress');
+      prog.classList.remove('hidden');
+      prog.textContent = `Hämtar "${fallbackTitle}" från Deezer...`;
+
+      const { title, tracks } = await loadDeezerPlaylist(playlistId);
+      if (!tracks.length) {
+        prog.classList.add('hidden');
+        showToast('Kunde inte hämta låtarna i spellistan.', 'error');
+        return;
+      }
+
+      const catInput = document.getElementById('import-category-name');
+      const targetCat = (fallbackTitle && fallbackTitle !== 'Importerade')
+        ? fallbackTitle
+        : ((catInput.value.trim() && catInput.value.trim() !== 'Importerade')
+            ? catInput.value.trim()
+            : (title || 'Importerade'));
+      catInput.value = targetCat;
+
+      const candidates = tracks.slice(0, 120)
+        .filter(t => t.artist?.name && (t.title_short || t.title))
+        .map(t => ({
+          year: null,
+          deezerId: t.id,
+          artist: t.artist.name,
+          track: t.title_short || t.title,
+          query: `${t.artist.name} ${t.title_short || t.title}`
+        }));
+
+      await processImportCandidates(candidates, targetCat);
+    };
+
+    window.importDeezerPlaylistFromSearch = async idx => {
+      if (importBusy) return;
+      const pl = lastDeezerPlaylistResults[idx];
+      if (!pl) return;
+      await window.importDeezerPlaylistById(pl.id, pl.title || 'Importerade');
+    };
+
+    async function runSongImport() {
+      if (importBusy) return;
+      const raw = document.getElementById('import-input').value.trim();
+      if (!raw) {
+        showToast('Klistra in en Deezer-länk eller låtlista, eller sök ovan!', 'error');
+        return;
+      }
+
+      const prog = document.getElementById('import-progress');
+      prog.classList.remove('hidden');
+      prog.textContent = 'Läser in låtar...';
+
+      let targetCat = document.getElementById('import-category-name').value.trim() || 'Importerade';
+      const candidates = [];
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      for (const line of lines) {
+        const plMatch = line.match(/deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?playlist\/(\d+)/i);
+        if (plMatch) {
+          prog.textContent = 'Hämtar publik Deezer-spellista...';
+          const { title, tracks } = await loadDeezerPlaylist(plMatch[1]);
+          if (!tracks.length) {
+            showToast('Kunde inte läsa Deezer-spellistan (kontrollera att den är publik).', 'error');
+          }
+          if (title && targetCat === 'Importerade') {
+            targetCat = title;
+            document.getElementById('import-category-name').value = title;
+          }
+          tracks.slice(0, 120).forEach(t => {
+            const trName = t.title_short || t.title;
+            if (t.artist?.name && trName) {
+              candidates.push({
+                year: null,
+                deezerId: t.id,
+                artist: t.artist.name,
+                track: trName,
+                query: `${t.artist.name} ${trName}`
+              });
+            }
+          });
+        } else {
+          const cleaned = line.replace(/^\d+\.\s*/, '');
+          const yearMatch = cleaned.match(/^((?:19|20)\d{2})\s*[-–:]\s*(.+)$/);
+          if (yearMatch) {
+            const yr = Number(yearMatch[1]);
+            const rest = yearMatch[2].trim();
+            const parts = rest.split(/\s*[-–]\s*/);
+            const artist = parts[0] || '';
+            const track = parts.slice(1).join(' - ') || '';
+            candidates.push({
+              year: yr,
+              artist,
+              track,
+              title: track ? `${artist} – ${track}` : rest,
+              query: rest
+            });
+          } else {
+            const parts = cleaned.split(/\s*[-–]\s*/);
+            const artist = parts.length > 1 ? parts[0] : '';
+            const track = parts.length > 1 ? parts.slice(1).join(' - ') : '';
+            candidates.push({
+              year: null,
+              artist,
+              track,
+              query: cleaned
+            });
+          }
+        }
+      }
+
+      if (!candidates.length) {
+        prog.classList.add('hidden');
+        showToast('Hittade inga låtar att importera.', 'error');
+        return;
+      }
+
+      await processImportCandidates(candidates, targetCat);
+    }
+
+    function clearImportedSongs() {
+      if (!customQuestions.length) {
+        showToast('Det finns inga importerade låtar att rensa.', 'info');
+        return;
+      }
+      askConfirm('Rensa importerade låtar?', `Tar bort alla ${customQuestions.length} importerade låtar.`, () => {
+        customQuestions = [];
+        saveLocalCustomQuestions([]);
+        if (db) {
+          db.ref('rooms/__library/customQuestions').remove().catch(() => {});
+        }
+        syncCategorySelect();
+        document.getElementById('import-saved-count').textContent = '0 importerade låtar';
+        renderHostUI();
+        showToast('Importerade låtar borttagna.', 'success');
+      });
+    }
+
+    // =========================================================
+    // AVATAR PICKERS & VIEWS
+    // =========================================================
+    function renderAvatarPicker(containerId, currentVal, onSelect) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = AVATARS.map(a => `
+        <button type="button" onclick="${onSelect}('${a}')"
+          class="shrink-0 w-10 h-10 rounded-xl text-xl flex items-center justify-center border transition ${a === currentVal ? 'bg-amber-400/25 border-amber-400 scale-105' : 'bg-slate-900 border-slate-700'}">
+          ${a}
+        </button>
+      `).join('');
+    }
+    window.pickJoinAvatar = a => { selectedAvatar = a; renderAvatarPicker('join-avatar-picker', selectedAvatar, 'pickJoinAvatar'); };
+    window.pickEditAvatar = a => { editAvatar = a; renderAvatarPicker('edit-avatar-picker', editAvatar, 'pickEditAvatar'); };
+
+    function showView(id) {
+      ['view-landing','view-host','view-player','view-tv'].forEach(v => {
+        document.getElementById(v).classList.toggle('hidden', v !== id);
+      });
+    }
+
+    // =========================================================
+    // HOST LOGIC (Bekräftad serveranslutning + Anslutna lag)
     // =========================================================
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -929,7 +1891,7 @@
           new Promise(resolve => setTimeout(() => resolve({ ok: false, timedOut: true }), 7000))
         ]);
 
-        if (role !== 'host') return; // Avbröts innan svar hann komma
+        if (role !== 'host') return;
 
         if (!result.ok) {
           hostRoomStatus = 'error';
@@ -1095,6 +2057,7 @@
       });
     }
 
+    // Skriver INTE över players så att lag som precis anslutit aldrig raderas vid rundbyte
     function pushNewRoundState() {
       if (!roomRef || hostRoomStatus !== 'live') return;
       roomRef.update({
@@ -1113,7 +2076,7 @@
         roundResults: null
       }).catch(err => {
         console.error('Firebase pushNewRoundState error:', err);
-        showHostDbError(`⚠️ Kunde inte skapa/uppdatera rummet (${err?.code || 'fel'}). Kontrollera Firebase-regler.`);
+        showHostDbError(`⚠️ Kunde inte uppdatera runda (${err?.code || 'fel'}).`);
       });
     }
 
@@ -1130,4 +2093,1044 @@
         showView('view-landing');
       });
     }
-// ... existing code ... -->
+
+    function hostOpenTv() {
+      if (hostRoomStatus !== 'live') return;
+      const url = `${window.location.origin}${window.location.pathname}?tv=${roomCode}`;
+      window.open(url, '_blank');
+    }
+
+    function hostCopyLink() {
+      if (hostRoomStatus !== 'live') return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url)
+          .then(() => showToast('Spelarlänk kopierad!', 'success'))
+          .catch(() => fallbackCopyText(url));
+      } else {
+        fallbackCopyText(url);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Spelarlänk kopierad!', 'success');
+      } catch (e) {
+        showToast(text, 'info');
+      }
+    }
+
+    function hostChangeSettings() {
+      hostState.mode = document.getElementById('host-mode').value;
+      hostState.category = document.getElementById('host-category').value;
+      pushHostMeta();
+      renderHostUI();
+    }
+
+    function hostResetUsed() {
+      askConfirm('Återställ spelade frågor?', 'Alla spelade låtar blir tillgängliga på nytt.', () => {
+        hostState.usedIds = [];
+        localStorage.setItem('oq_used_ids', '[]');
+        pushHostMeta();
+        renderHostUI();
+        showToast('Spelade frågor återställda!', 'success');
+      });
+    }
+
+    function getFilteredQuestions() {
+      const all = getAllQuestions();
+      if (hostState.category === 'ALL') return all;
+      return all.filter(q => q.category === hostState.category);
+    }
+
+    async function hostNextQuestion() {
+      if (hostRoomStatus !== 'live') {
+        showToast('Vänta tills rummet är live på servern först!', 'error');
+        return;
+      }
+      const pool = getFilteredQuestions();
+      const usedSet = new Set(hostState.usedIds || []);
+      const avail = pool.filter(q => !usedSet.has(q.id));
+      if (!avail.length) {
+        showToast('Alla frågor i kategorin är spelade! Tryck "Återställ spelade".', 'error');
+        return;
+      }
+
+      prevHostSnapshot = JSON.parse(JSON.stringify({
+        roundId: hostState.roundId,
+        scoredRoundId: hostState.scoredRoundId,
+        currentQ: hostState.currentQ,
+        showAnswer: hostState.showAnswer,
+        usedIds: hostState.usedIds,
+        players: hostState.players,
+        guesses: hostState.guesses,
+        placements: hostState.placements,
+        roundResults: hostState.roundResults
+      }));
+      document.getElementById('btn-host-undo').classList.remove('hidden');
+
+      const q = avail[Math.floor(Math.random() * avail.length)];
+      hostState.usedIds = [...(hostState.usedIds || []), q.id];
+      localStorage.setItem('oq_used_ids', JSON.stringify(hostState.usedIds));
+      hostState.roundId = (hostState.roundId || 0) + 1;
+      hostState.currentQ = q;
+      hostState.showAnswer = false;
+      hostState.showPodium = false;
+      hostState.playing = false;
+      hostState.buzzerWinner = null;
+      hostState.guesses = {};
+      hostState.placements = {};
+      hostState.roundResults = {};
+
+      const reqId = ++audioReqId;
+      audio.pause();
+      document.getElementById('host-status').textContent = 'Hämtar ljud...';
+      pushNewRoundState();
+      renderHostUI();
+
+      const src = await resolveQuestionAudio(q);
+      if (reqId !== audioReqId) return;
+
+      if (src) {
+        audio.src = src;
+        audio.currentTime = Number(q.start || 0);
+        document.getElementById('host-status').textContent = 'Spelar låt...';
+        try {
+          await audio.play();
+          hostState.playing = true;
+          pushHostMeta();
+        } catch (e) {
+          hostState.playing = false;
+          document.getElementById('host-status').textContent = 'Tryck ▶ Spela för att starta ljudet';
+          pushHostMeta();
+        }
+      } else {
+        document.getElementById('host-status').textContent = 'Kunde inte hitta ljudkälla';
+      }
+      renderHostUI();
+    }
+
+    function hostUndo() {
+      if (!prevHostSnapshot) return;
+      audioReqId++;
+      audio.pause();
+      Object.assign(hostState, prevHostSnapshot);
+      hostState.playing = false;
+      hostState.buzzerWinner = null;
+      localStorage.setItem('oq_used_ids', JSON.stringify(hostState.usedIds || []));
+      prevHostSnapshot = null;
+      document.getElementById('btn-host-undo').classList.add('hidden');
+      document.getElementById('host-status').textContent = hostState.currentQ ? 'Återställde föregående fråga' : 'Ingen låt vald än';
+      pushFullHostState();
+      renderHostUI();
+      showToast('Ångrade till föregående fråga', 'info');
+    }
+
+    async function hostPlayToggle() {
+      if (!hostState.currentQ) {
+        hostNextQuestion();
+        return;
+      }
+      if (!audio.src) {
+        const src = await resolveQuestionAudio(hostState.currentQ);
+        if (!src) {
+          showToast('Ingen ljudkälla hittades för denna fråga.', 'error');
+          return;
+        }
+        audio.src = src;
+        audio.currentTime = Number(hostState.currentQ.start || 0);
+      }
+
+      if (audio.paused) {
+        const endSec = Number(hostState.currentQ.end || 0);
+        if (endSec > 0 && audio.currentTime >= endSec - 0.2) {
+          audio.currentTime = Number(hostState.currentQ.start || 0);
+        }
+        audio.play().then(() => {
+          document.getElementById('host-status').textContent = 'Spelar låt...';
+          renderHostUI();
+        }).catch(() => {
+          showToast('Kunde inte starta uppspelning.', 'error');
+        });
+      } else {
+        audio.pause();
+        document.getElementById('host-status').textContent = 'Pausad';
+        renderHostUI();
+      }
+    }
+
+    function hostUnlockBuzzer() {
+      hostState.buzzerWinner = null;
+      if (roomRef && hostRoomStatus === 'live') roomRef.update({ buzzerWinner: null });
+      renderHostUI();
+    }
+
+    function hostToggleAnswer() {
+      if (!hostState.currentQ) return;
+      hostState.showAnswer = !hostState.showAnswer;
+
+      // Rätta bara rundan EN gång så att poäng/kort aldrig dubbleras
+      if (hostState.showAnswer && hostState.scoredRoundId !== hostState.roundId) {
+        const q = hostState.currentQ;
+        const qYear = Number(q.year);
+        const results = {};
+
+        if (hostState.mode === 'year') {
+          const entries = Object.entries(hostState.guesses || {});
+          if (entries.length) {
+            const bestDiff = Math.min(...entries.map(([, g]) => Math.abs(Number(g.year) - qYear)));
+            entries.forEach(([pid, g]) => {
+              const p = hostState.players[pid];
+              if (!p) return;
+              const diff = Math.abs(Number(g.year) - qYear);
+              const doubled = !!g.doubled;
+              if (diff === 0) {
+                const pts = doubled ? 4 : 2;
+                p.score = (p.score || 0) + pts;
+                p.streak = (p.streak || 0) + 1;
+                results[pid] = { status: 'exact', points: pts, diff, year: g.year, doubled };
+              } else if (diff === bestDiff) {
+                const pts = doubled ? 2 : 1;
+                p.score = (p.score || 0) + pts;
+                p.streak = (p.streak || 0) + 1;
+                results[pid] = { status: 'closest', points: pts, diff, year: g.year, doubled };
+              } else {
+                const pts = doubled ? -1 : 0;
+                p.score = Math.max(0, (p.score || 0) + pts);
+                p.streak = 0;
+                results[pid] = { status: 'wrong', points: pts, diff, year: g.year, doubled };
+              }
+            });
+          }
+        } else if (hostState.mode === 'timeline') {
+          Object.entries(hostState.placements || {}).forEach(([pid, pl]) => {
+            const p = hostState.players[pid];
+            if (!p) return;
+            const tl = (p.timeline || []).slice().sort((a, b) => a.year - b.year);
+            const idx = Math.max(0, Math.min(tl.length, Number(pl.slotIndex)));
+            const prevYear = idx > 0 ? Number(tl[idx - 1].year) : -Infinity;
+            const nextYear = idx < tl.length ? Number(tl[idx].year) : Infinity;
+            const ok = qYear >= prevYear && qYear <= nextYear;
+            if (ok) {
+              tl.splice(idx, 0, { id: q.id, year: qYear, title: q.title });
+              p.timeline = tl;
+              p.streak = (p.streak || 0) + 1;
+              results[pid] = { status: 'right', points: 1 };
+            } else {
+              p.streak = 0;
+              results[pid] = { status: 'wrong', points: 0 };
+            }
+          });
+        }
+
+        hostState.roundResults = results;
+        hostState.scoredRoundId = hostState.roundId;
+
+        if (roomRef && hostRoomStatus === 'live') {
+          roomRef.update({
+            showAnswer: true,
+            scoredRoundId: hostState.scoredRoundId,
+            roundResults: hostState.roundResults,
+            players: hostState.players
+          });
+        }
+      } else {
+        pushHostMeta();
+      }
+      renderHostUI();
+    }
+
+    window.hostAdjustBonus = (pid, delta) => {
+      const p = hostState.players[pid];
+      if (!p) return;
+      p.bonus = (p.bonus || 0) + delta;
+      if (roomRef && hostRoomStatus === 'live') {
+        roomRef.child(`players/${pid}/bonus`).set(p.bonus);
+      }
+      renderHostUI();
+    };
+
+    function hostTogglePodium() {
+      hostState.showPodium = !hostState.showPodium;
+      pushHostMeta();
+      if (hostState.showPodium) showPodiumOverlay(hostState.players, hostState.mode);
+      else document.getElementById('overlay-podium').classList.add('hidden');
+    }
+
+    function renderHostUI() {
+      syncCategorySelect();
+      const pool = getFilteredQuestions();
+      const usedSet = new Set(hostState.usedIds || []);
+      const usedInPool = pool.filter(q => usedSet.has(q.id)).length;
+      document.getElementById('host-mode').value = hostState.mode;
+      document.getElementById('host-category').value = hostState.category;
+      document.getElementById('host-used-count').textContent = `${usedInPool}/${pool.length} spelade`;
+      document.getElementById('host-round-badge').textContent = hostState.roundId ? `Fråga #${hostState.roundId}` : 'Redo';
+
+      const catBadge = document.getElementById('host-cat-badge');
+      if (hostState.currentQ?.category) {
+        catBadge.textContent = hostState.currentQ.category;
+        catBadge.classList.remove('hidden');
+      } else {
+        catBadge.classList.add('hidden');
+      }
+
+      const vinyl = document.getElementById('host-vinyl');
+      vinyl.classList.toggle('vinyl-paused', audio.paused);
+      document.getElementById('btn-host-play').textContent = audio.paused ? '▶ Spela' : '⏸ Pausa';
+      document.getElementById('btn-host-answer').textContent = hostState.showAnswer ? '🙈 Dölj svar' : '👁 Visa svar';
+
+      const ansBox = document.getElementById('host-answer-box');
+      if (hostState.showAnswer && hostState.currentQ) {
+        ansBox.classList.remove('hidden');
+        document.getElementById('host-ans-year').textContent = hostState.currentQ.year;
+        document.getElementById('host-ans-title').textContent = hostState.currentQ.title;
+      } else {
+        ansBox.classList.add('hidden');
+      }
+
+      const buzzBox = document.getElementById('host-buzzer-banner');
+      if (hostState.buzzerWinner) {
+        buzzBox.classList.remove('hidden');
+        const p = hostState.players[hostState.buzzerWinner.playerId];
+        document.getElementById('host-buzzer-name').textContent = `${p?.avatar || '🚨'} ${p?.name || hostState.buzzerWinner.name}`;
+      } else {
+        buzzBox.classList.add('hidden');
+      }
+
+      const players = Object.entries(hostState.players || {});
+      document.getElementById('host-player-count').textContent = `${players.length} lag`;
+
+      // Anslutna lag direkt under rumskoden
+      const joinedBadge = document.getElementById('host-joined-badge');
+      const joinedList = document.getElementById('host-joined-list');
+      if (joinedBadge && joinedList) {
+        joinedBadge.textContent = `${players.length} anslutna`;
+        if (!players.length) {
+          joinedList.innerHTML = '<span class="text-slate-500">Väntar på att lag ska ansluta...</span>';
+        } else {
+          joinedList.innerHTML = players.map(([, p]) => {
+            const hasRef = (p.timeline || []).length > 0;
+            const refTag = hostState.mode === 'timeline'
+              ? (hasRef ? '<span class="text-[10px] text-emerald-300 ml-0.5">🎴</span>' : '<span class="text-[10px] text-amber-300 ml-0.5">⏳</span>')
+              : '';
+            return `
+              <span class="inline-flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-400/35 text-emerald-100 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>${escapeHtml(p.avatar || '🎧')}</span>
+                <span>${escapeHtml(p.name)}</span>
+                ${refTag}
+              </span>
+            `;
+          }).join('');
+        }
+      }
+
+      const answeredCount = hostState.mode === 'year'
+        ? Object.keys(hostState.guesses || {}).length
+        : Object.keys(hostState.placements || {}).length;
+      document.getElementById('host-answered-count').textContent =
+        (hostState.mode !== 'buzzer' && players.length) ? `(${answeredCount}/${players.length})` : '';
+
+      const respEl = document.getElementById('host-responses');
+      if (!players.length) {
+        respEl.textContent = 'Inga lag ännu.';
+      } else {
+        respEl.innerHTML = players.map(([pid, p]) => {
+          let badge = '<span class="text-slate-500">väntar</span>';
+          if (hostState.mode === 'year' && hostState.guesses?.[pid]) {
+            const g = hostState.guesses[pid];
+            badge = `<span class="text-amber-300 font-bold">${escapeHtml(g.year)}${g.doubled ? ' 🎲' : ''}</span>`;
+          } else if (hostState.mode === 'timeline' && hostState.placements?.[pid]) {
+            badge = `<span class="text-emerald-400 font-bold">✔ Placerat</span>`;
+          }
+          const bonusVal = p.bonus || 0;
+          const bonusSign = bonusVal >= 0 ? `+${bonusVal}` : `${bonusVal}`;
+          return `
+            <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base">${escapeHtml(p.avatar || '🎧')}</span>
+                <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                ${badge}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[11px] font-bold text-amber-400 mr-1">${bonusSign}</span>
+                <button onclick="hostAdjustBonus('${escapeHtml(pid)}', -1)" class="btn-press bg-slate-800 text-rose-300 font-black w-6 h-6 rounded-lg">-</button>
+                <button onclick="hostAdjustBonus('${escapeHtml(pid)}', 1)" class="btn-press bg-slate-800 text-emerald-300 font-black w-6 h-6 rounded-lg">+</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderLeaderboard('host-leaderboard', hostState.players, hostState.mode);
+    }
+
+    // =========================================================
+    // PLAYER LOGIC (Anslutningsbekräftelse + Referenskort)
+    // =========================================================
+    function renderPlayerConnectionBanner() {
+      const banner = document.getElementById('p-conn-banner');
+      const txt = document.getElementById('p-conn-text');
+      const retry = document.getElementById('btn-p-retry');
+      if (!banner || !txt || !retry) return;
+
+      banner.className = 'rounded-2xl px-3 py-2 mb-3 text-xs font-bold flex items-center justify-between gap-2 border';
+      if (playerConnError) {
+        banner.classList.add('bg-rose-500/20', 'border-rose-400/50', 'text-rose-200');
+        txt.textContent = `🔴 ${playerConnError}`;
+        retry.classList.remove('hidden');
+      } else if (playerJoinedConfirmed && isFirebaseOnline) {
+        banner.classList.add('bg-emerald-500/15', 'border-emerald-400/40', 'text-emerald-200');
+        txt.textContent = `🟢 Ansluten till rum ${roomCode}`;
+        retry.classList.add('hidden');
+      } else if (playerJoinedConfirmed) {
+        banner.classList.add('bg-amber-500/15', 'border-amber-400/40', 'text-amber-200');
+        txt.textContent = `🟡 Återansluter till rum ${roomCode}...`;
+        retry.classList.add('hidden');
+      } else {
+        banner.classList.add('bg-amber-500/15', 'border-amber-400/40', 'text-amber-200');
+        txt.textContent = `🟡 Ansluter till rum ${roomCode}...`;
+        retry.classList.add('hidden');
+      }
+    }
+
+    function generateReferenceChoices() {
+      const pool = getAllQuestions().filter(q => q && q.year && q.title);
+      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+      const picked = [];
+      const usedYears = new Set();
+      for (const q of shuffled) {
+        const y = Number(q.year);
+        if (usedYears.has(y)) continue;
+        usedYears.add(y);
+        picked.push({ id: q.id, year: y, title: q.title });
+        if (picked.length >= 3) break;
+      }
+      refCardChoices = picked.sort((a, b) => a.year - b.year);
+    }
+
+    function rerollReferenceCards() {
+      generateReferenceChoices();
+      vibrate(25);
+      renderPlayerUI();
+    }
+
+    window.playerPickReferenceCard = idx => {
+      const chosen = refCardChoices[idx];
+      if (!chosen || !roomRef) return;
+      vibrate(45);
+      playSfx('right');
+      const card = { id: chosen.id, year: Number(chosen.year), title: chosen.title };
+
+      // Uppdatera lokalt direkt för blixtsnabb respons
+      if (!hostState.players[playerId]) {
+        hostState.players[playerId] = { name: playerName, avatar: playerAvatar, score: 0, bonus: 0, streak: 0, timeline: [card] };
+      } else {
+        hostState.players[playerId].timeline = [card];
+      }
+      renderPlayerUI();
+
+      roomRef.child(`players/${playerId}/timeline`).set([card]).then(() => {
+        showToast(`Startkort valt: ${card.year}!`, 'success');
+      }).catch(err => {
+        console.error('Pick ref card error:', err);
+        showToast('Kunde inte spara referenskort (' + (err?.code || 'fel') + ')', 'error');
+      });
+    };
+
+    async function checkRoomExists(code, timeoutMs = 5000) {
+      if (!db) return { ok: false, reason: 'error', code: firebaseInitError || 'Firebase ej laddat' };
+      try {
+        const result = await Promise.race([
+          db.ref('rooms/' + code).once('value').then(snap => ({
+            done: true,
+            exists: snap.exists()
+          })),
+          new Promise(resolve => setTimeout(() => resolve({ done: false, timedOut: true }), timeoutMs))
+        ]);
+        if (result.timedOut) return { ok: true, timedOut: true };
+        return result.exists ? { ok: true } : { ok: false, reason: 'not_found' };
+      } catch (err) {
+        console.error('Firebase room check error:', err);
+        return { ok: false, reason: 'error', code: err?.code || err?.message };
+      }
+    }
+
+    async function joinAsPlayer() {
+      const code = document.getElementById('join-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const name = document.getElementById('join-name').value.trim();
+      if (!code || !name) {
+        showToast('Fyll i både rumskod och lagnamn!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-join-game');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Ansluter...';
+        btn.classList.add('opacity-70');
+      }
+
+      try {
+        const check = await checkRoomExists(code, 5000);
+        if (!check.ok) {
+          if (check.reason === 'error') {
+            showToast('Kunde inte nå databasen (' + (check.code || 'fel') + ')', 'error');
+          } else {
+            showToast(`Hittade inget aktivt rum med kod ${code}`, 'error');
+          }
+          return;
+        }
+
+        roomCode = code;
+        playerName = name;
+        playerAvatar = selectedAvatar;
+        localStorage.setItem('oq_name', playerName);
+        localStorage.setItem('oq_avatar', playerAvatar);
+        connectPlayerRoom();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Gå med i spelet →';
+          btn.classList.remove('opacity-70');
+        }
+      }
+    }
+
+    function connectPlayerRoom() {
+      role = 'player';
+      lastPlayerRoundId = -1;
+      lastShownPodium = false;
+      playerJoinedConfirmed = false;
+      playerConnError = '';
+      if (!refCardChoices.length) generateReferenceChoices();
+
+      showView('view-player');
+      requestWakeLock();
+      document.getElementById('p-name-display').textContent = playerName;
+      document.getElementById('p-avatar-display').textContent = playerAvatar;
+      document.getElementById('p-room-display').textContent = roomCode;
+      renderPlayerConnectionBanner();
+      renderPlayerUI();
+
+      if (!db) {
+        playerConnError = 'Databasen kunde inte laddas';
+        renderPlayerConnectionBanner();
+        return;
+      }
+
+      if (roomRef) roomRef.off();
+      roomRef = db.ref('rooms/' + roomCode);
+
+      const pRef = roomRef.child('players/' + playerId);
+      pRef.once('value', snap => {
+        const writeOp = !snap.exists()
+          ? pRef.set({
+              name: playerName,
+              avatar: playerAvatar,
+              score: 0,
+              bonus: 0,
+              streak: 0,
+              timeline: []
+            })
+          : pRef.update({ name: playerName, avatar: playerAvatar });
+
+        writeOp.then(() => {
+          playerJoinedConfirmed = true;
+          playerConnError = '';
+          isFirebaseOnline = true;
+          renderPlayerConnectionBanner();
+        }).catch(err => {
+          console.error('Player register error:', err);
+          playerConnError = `Kunde inte gå med (${err?.code || 'fel'})`;
+          renderPlayerConnectionBanner();
+          showToast(playerConnError, 'error');
+        });
+      }, err => {
+        console.error('Player read error:', err);
+        playerConnError = `Kunde inte läsa rummet (${err?.code || 'fel'})`;
+        renderPlayerConnectionBanner();
+        showToast(playerConnError, 'error');
+      });
+
+      roomRef.on('value', snap => {
+        const val = snap.val();
+        if (!val) {
+          playerConnError = `Rum ${roomCode} hittades inte`;
+          renderPlayerConnectionBanner();
+          return;
+        }
+        playerJoinedConfirmed = true;
+        playerConnError = '';
+        isFirebaseOnline = true;
+        renderPlayerConnectionBanner();
+
+        const prevShow = hostState.showAnswer;
+        hostState = normalizeRoomSnapshot(val);
+
+        if (!prevShow && hostState.showAnswer) {
+          const r = hostState.roundResults?.[playerId];
+          if (r) {
+            if (r.status === 'wrong') { playSfx('wrong'); vibrate([80, 40, 80]); }
+            else { playSfx('right'); vibrate(60); }
+          }
+        }
+        renderPlayerUI();
+      }, err => {
+        console.error('Room listener error:', err);
+        playerConnError = `Anslutningsfel (${err?.code || 'fel'})`;
+        renderPlayerConnectionBanner();
+        showToast(playerConnError, 'error');
+      });
+    }
+
+    window.playerPlaceCard = slotIndex => {
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      vibrate(40);
+      roomRef.child('placements/' + playerId).set({ slotIndex });
+    };
+
+    function playerSubmitYear() {
+      if (!roomRef || hostState.showAnswer || !hostState.currentQ) return;
+      if (hostState.guesses?.[playerId]) return;
+      const year = Number(document.getElementById('p-year-slider').value);
+      const doubled = document.getElementById('p-double-check').checked;
+      vibrate(40);
+      roomRef.child('guesses/' + playerId).set({ year, doubled });
+    }
+
+    function playerBuzz() {
+      if (!roomRef || hostState.buzzerWinner) return;
+      vibrate(70);
+      playSfx('buzz');
+      roomRef.child('buzzerWinner').transaction(curr => {
+        if (curr) return;
+        return { playerId, name: playerName, ts: Date.now() };
+      });
+    }
+
+    function openPlayerSettingsModal() {
+      document.getElementById('edit-name').value = playerName;
+      document.getElementById('edit-room').value = roomCode;
+      editAvatar = playerAvatar;
+      renderAvatarPicker('edit-avatar-picker', editAvatar, 'pickEditAvatar');
+      document.getElementById('modal-player-settings').classList.remove('hidden');
+    }
+    function closePlayerSettingsModal() {
+      document.getElementById('modal-player-settings').classList.add('hidden');
+    }
+    async function savePlayerSettings() {
+      const newName = document.getElementById('edit-name').value.trim();
+      const newRoom = document.getElementById('edit-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!newName || !newRoom) {
+        showToast('Lagnamn och rumskod får inte vara tomma.', 'error');
+        return;
+      }
+
+      if (newRoom !== roomCode) {
+        const check = await checkRoomExists(newRoom, 5000);
+        if (!check.ok) {
+          showToast(check.reason === 'error'
+            ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
+            : `Hittade inget aktivt rum med kod ${newRoom}`, 'error');
+          return;
+        }
+      }
+
+      playerName = newName;
+      playerAvatar = editAvatar;
+      localStorage.setItem('oq_name', playerName);
+      localStorage.setItem('oq_avatar', playerAvatar);
+      closePlayerSettingsModal();
+
+      if (newRoom !== roomCode) {
+        roomCode = newRoom;
+        connectPlayerRoom();
+        showToast(`Bytte till rum ${roomCode}`, 'success');
+      } else {
+        document.getElementById('p-name-display').textContent = playerName;
+        document.getElementById('p-avatar-display').textContent = playerAvatar;
+        if (roomRef) {
+          roomRef.child('players/' + playerId).update({ name: playerName, avatar: playerAvatar });
+          if (hostState.buzzerWinner?.playerId === playerId) {
+            roomRef.child('buzzerWinner/name').set(playerName);
+          }
+        }
+        showToast('Uppgifter sparade!', 'success');
+      }
+    }
+
+    function renderPlayerUI() {
+      const me = hostState.players?.[playerId] || { score: 0, bonus: 0, streak: 0, timeline: [] };
+      const tl = (me.timeline || []).slice().sort((a, b) => a.year - b.year);
+
+      // Nollställ "Dubbelt eller inget" vid ny runda
+      if (hostState.roundId !== lastPlayerRoundId) {
+        lastPlayerRoundId = hostState.roundId;
+        document.getElementById('p-double-check').checked = false;
+      }
+
+      const bonusVal = me.bonus || 0;
+      const bonusLabel = bonusVal >= 0 ? `+${bonusVal} bonus` : `${bonusVal} bonus`;
+      if (hostState.mode === 'timeline') {
+        document.getElementById('p-score-main').textContent = `${tl.length}/10 kort`;
+        document.getElementById('p-score-sub').textContent = bonusLabel;
+      } else {
+        document.getElementById('p-score-main').textContent = `${(me.score || 0) + bonusVal} p`;
+        document.getElementById('p-score-sub').textContent = `(${me.score || 0} p, ${bonusLabel})`;
+      }
+
+      const streakEl = document.getElementById('p-streak-badge');
+      if ((me.streak || 0) >= 3) {
+        streakEl.textContent = `🔥 ${me.streak} i rad`;
+        streakEl.classList.remove('hidden');
+      } else {
+        streakEl.classList.add('hidden');
+      }
+
+      const pCount = Object.keys(hostState.players || {}).length;
+      const aCount = hostState.mode === 'year'
+        ? Object.keys(hostState.guesses || {}).length
+        : Object.keys(hostState.placements || {}).length;
+      document.getElementById('p-answered-pill').textContent =
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount}/${pCount} lag svarat` : '';
+
+      // Resultat-banner
+      const banner = document.getElementById('p-result-banner');
+      if (hostState.showAnswer && hostState.roundResults?.[playerId]) {
+        const r = hostState.roundResults[playerId];
+        banner.classList.remove('hidden', 'bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200', 'bg-rose-500/20', 'border-rose-400', 'text-rose-200');
+        banner.classList.add('border');
+        if (r.status === 'exact') {
+          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+          document.getElementById('p-result-title').textContent = `🎉 EXAKT RÄTT! (+${r.points} p)`;
+          document.getElementById('p-result-sub').textContent = `Rätt år var ${hostState.currentQ?.year}.`;
+        } else if (r.status === 'closest') {
+          banner.classList.add('bg-amber-500/20', 'border-amber-400', 'text-amber-200');
+          document.getElementById('p-result-title').textContent = `🔥 NÄRMAST! (+${r.points} p)`;
+          document.getElementById('p-result-sub').textContent = `Du gissade ${r.year} (${r.diff} år ifrån). Rätt: ${hostState.currentQ?.year}.`;
+        } else if (r.status === 'right') {
+          banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+          document.getElementById('p-result-title').textContent = `🎉 RÄTT PLACERAT!`;
+          document.getElementById('p-result-sub').textContent = `${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
+        } else {
+          banner.classList.add('bg-rose-500/20', 'border-rose-400', 'text-rose-200');
+          document.getElementById('p-result-title').textContent = `❌ FEL!${r.points ? ` (${r.points} p)` : ''}`;
+          document.getElementById('p-result-sub').textContent = `Rätt svar: ${hostState.currentQ?.year} – ${hostState.currentQ?.title}`;
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      document.getElementById('p-status-text').textContent = hostState.currentQ
+        ? (hostState.showAnswer ? `Facit: ${hostState.currentQ.year} – ${hostState.currentQ.title}` : `Fråga #${hostState.roundId} pågår!`)
+        : 'Väntar på att värden startar...';
+
+      // Spellägen
+      document.getElementById('p-mode-timeline').classList.toggle('hidden', hostState.mode !== 'timeline');
+      document.getElementById('p-mode-year').classList.toggle('hidden', hostState.mode !== 'year');
+      document.getElementById('p-mode-buzzer').classList.toggle('hidden', hostState.mode !== 'buzzer');
+
+      const lockedRound = !hostState.currentQ || hostState.showAnswer;
+
+      if (hostState.mode === 'timeline') {
+        const refBox = document.getElementById('p-ref-picker');
+        const tlBox = document.getElementById('p-timeline-active');
+
+        if (tl.length === 0) {
+          if (!refCardChoices.length) generateReferenceChoices();
+          refBox.classList.remove('hidden');
+          tlBox.classList.add('hidden');
+          document.getElementById('p-ref-options').innerHTML = refCardChoices.map((c, idx) => `
+            <button type="button" onclick="playerPickReferenceCard(${idx})"
+              class="btn-press w-full text-left bg-slate-900/90 hover:bg-slate-800 border border-amber-400/35 rounded-2xl px-3.5 py-3 flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Tryck för att välja som startkort</div>
+              </div>
+              <span class="shrink-0 text-base font-black text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2.5 py-1 rounded-xl">
+                ${escapeHtml(c.year)}
+              </span>
+            </button>
+          `).join('');
+        } else {
+          refBox.classList.add('hidden');
+          tlBox.classList.remove('hidden');
+          const myPl = hostState.placements?.[playerId];
+          let html = '';
+          for (let i = 0; i <= tl.length; i++) {
+            const active = myPl && Number(myPl.slotIndex) === i;
+            let slotLabel = '+ Placera här';
+            if (i === 0) slotLabel = `+ Före ${tl[0].year}`;
+            else if (i === tl.length) slotLabel = `+ Efter ${tl[tl.length - 1].year}`;
+            else slotLabel = `+ Mellan ${tl[i - 1].year} & ${tl[i].year}`;
+
+            html += `
+              <button onclick="playerPlaceCard(${i})" ${lockedRound ? 'disabled' : ''}
+                class="btn-press w-full py-2.5 rounded-xl text-xs font-black border border-dashed transition ${active ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-slate-900/60 text-amber-300 border-amber-400/40'} ${lockedRound ? 'opacity-50 cursor-not-allowed' : ''}">
+                ${active ? '✔ Placerad här!' : slotLabel}
+              </button>
+            `;
+            if (i < tl.length) {
+              html += `
+                <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-200 truncate pr-2">${escapeHtml(tl[i].title)}</span>
+                  <span class="font-black text-amber-400 shrink-0">${escapeHtml(tl[i].year)}</span>
+                </div>
+              `;
+            }
+          }
+          document.getElementById('p-timeline-slots').innerHTML = html;
+        }
+      }
+
+      if (hostState.mode === 'year') {
+        const myG = hostState.guesses?.[playerId];
+        const btn = document.getElementById('btn-p-year-submit');
+        const slider = document.getElementById('p-year-slider');
+        const dblCheck = document.getElementById('p-double-check');
+        if (myG) {
+          slider.value = myG.year;
+          document.getElementById('p-year-val').textContent = myG.year;
+          dblCheck.checked = !!myG.doubled;
+          slider.disabled = true;
+          dblCheck.disabled = true;
+          btn.textContent = `✔ Skickat: ${myG.year}${myG.doubled ? ' (x2)' : ''} – Väntar på rättning`;
+          btn.classList.add('opacity-70');
+          btn.disabled = true;
+        } else {
+          slider.disabled = lockedRound;
+          dblCheck.disabled = lockedRound;
+          btn.textContent = lockedRound ? 'Väntar på nästa fråga...' : 'Skicka gissning';
+          btn.classList.toggle('opacity-70', lockedRound);
+          btn.disabled = lockedRound;
+        }
+      }
+
+      if (hostState.mode === 'buzzer') {
+        const bw = hostState.buzzerWinner;
+        const btn = document.getElementById('btn-p-buzz');
+        if (bw) {
+          btn.disabled = true;
+          btn.classList.add('opacity-50');
+          const winnerName = hostState.players?.[bw.playerId]?.name || bw.name;
+          document.getElementById('p-buzz-status').textContent = bw.playerId === playerId ? 'DU BUZZADE FÖRST! 🎉' : `${winnerName} buzzade först!`;
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+          document.getElementById('p-buzz-status').textContent = 'Tryck först när du kan svaret!';
+        }
+      }
+
+      if (hostState.showPodium && !lastShownPodium) {
+        lastShownPodium = true;
+        showPodiumOverlay(hostState.players, hostState.mode);
+      } else if (!hostState.showPodium) {
+        lastShownPodium = false;
+        document.getElementById('overlay-podium').classList.add('hidden');
+      }
+
+      renderLeaderboard('p-leaderboard', hostState.players, hostState.mode);
+    }
+
+    // =========================================================
+    // TV VIEW
+    // =========================================================
+    async function openTvFromLanding() {
+      const code = document.getElementById('tv-room-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!code) {
+        showToast('Skriv in rumskoden först!', 'error');
+        return;
+      }
+      const check = await checkRoomExists(code, 5000);
+      if (!check.ok) {
+        showToast(check.reason === 'error'
+          ? 'Kunde inte nå databasen (' + (check.code || 'fel') + ')'
+          : `Hittade inget aktivt rum med kod ${code}`, 'error');
+        return;
+      }
+      openTvMode(code);
+    }
+
+    function openTvMode(code) {
+      role = 'tv';
+      roomCode = code;
+      lastShownPodium = false;
+      showView('view-tv');
+      requestWakeLock();
+      document.getElementById('tv-room-code').textContent = roomCode;
+
+      const qrEl = document.getElementById('tv-qr');
+      qrEl.innerHTML = '';
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      new QRCode(qrEl, { text: joinUrl, width: 110, height: 110 });
+
+      if (!db) return;
+      if (roomRef) roomRef.off();
+      roomRef = db.ref('rooms/' + roomCode);
+      roomRef.on('value', snap => {
+        const val = snap.val();
+        if (!val) return;
+        const prevBuzzer = hostState.buzzerWinner?.playerId;
+        hostState = normalizeRoomSnapshot(val);
+        if (hostState.buzzerWinner?.playerId && hostState.buzzerWinner.playerId !== prevBuzzer) {
+          playSfx('buzz');
+        }
+        renderTvUI();
+      });
+    }
+
+    function tvBackToLanding() {
+      if (roomRef) roomRef.off();
+      roomRef = null;
+      role = null;
+      document.getElementById('overlay-podium').classList.add('hidden');
+      history.replaceState({}, '', window.location.pathname);
+      showView('view-landing');
+    }
+
+    function renderTvUI() {
+      document.getElementById('tv-vinyl').classList.toggle('vinyl-paused', !hostState.playing);
+      const ans = document.getElementById('tv-answer-box');
+      if (hostState.showAnswer && hostState.currentQ) {
+        ans.classList.remove('hidden');
+        document.getElementById('tv-ans-year').textContent = hostState.currentQ.year;
+        document.getElementById('tv-ans-title').textContent = hostState.currentQ.title;
+        document.getElementById('tv-status').textContent = '';
+      } else {
+        ans.classList.add('hidden');
+        document.getElementById('tv-status').textContent = hostState.currentQ ? `Fråga #${hostState.roundId}` : 'Redo för nästa låt!';
+      }
+
+      const pCount = Object.keys(hostState.players || {}).length;
+      const aCount = hostState.mode === 'year'
+        ? Object.keys(hostState.guesses || {}).length
+        : Object.keys(hostState.placements || {}).length;
+      document.getElementById('tv-answered-count').textContent =
+        (hostState.mode !== 'buzzer' && pCount) ? `${aCount} / ${pCount} lag har svarat` : '';
+
+      const buzzOv = document.getElementById('tv-buzzer-overlay');
+      if (hostState.buzzerWinner) {
+        buzzOv.classList.remove('hidden');
+        const p = hostState.players?.[hostState.buzzerWinner.playerId];
+        document.getElementById('tv-buzzer-name').textContent = `${p?.avatar || '🚨'} ${p?.name || hostState.buzzerWinner.name}`;
+      } else {
+        buzzOv.classList.add('hidden');
+      }
+
+      if (hostState.showPodium && !lastShownPodium) {
+        lastShownPodium = true;
+        showPodiumOverlay(hostState.players, hostState.mode);
+      } else if (!hostState.showPodium) {
+        lastShownPodium = false;
+        document.getElementById('overlay-podium').classList.add('hidden');
+      }
+
+      renderLeaderboard('tv-leaderboard', hostState.players, hostState.mode, true);
+    }
+
+    // =========================================================
+    // LEADERBOARD & PODIUM HELPERS
+    // =========================================================
+    function sortPlayers(playersObj, mode) {
+      return Object.entries(playersObj || {}).map(([id, p]) => ({
+        id, ...p,
+        cards: (p.timeline || []).length,
+        total: mode === 'timeline' ? (p.timeline || []).length * 100 + (p.bonus || 0) : (p.score || 0) + (p.bonus || 0)
+      })).sort((a, b) => b.total - a.total);
+    }
+
+    function renderLeaderboard(elId, playersObj, mode, isTv = false) {
+      const el = document.getElementById(elId);
+      const list = sortPlayers(playersObj, mode);
+      if (!list.length) {
+        el.innerHTML = '<div class="text-slate-500">Inga lag anslutna än.</div>';
+        return;
+      }
+      el.innerHTML = list.map((p, i) => {
+        const bonusVal = p.bonus || 0;
+        const bonusSign = bonusVal >= 0 ? `+${bonusVal}` : `${bonusVal}`;
+        const scoreLabel = mode === 'timeline'
+          ? `${p.cards}/10 <span class="text-amber-400">${bonusSign}</span>`
+          : `${(p.score || 0) + bonusVal} p`;
+        return `
+          <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-2xl ${isTv ? 'px-4 py-3' : 'px-3 py-2'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-black text-slate-400 w-5">#${i + 1}</span>
+              <span class="${isTv ? 'text-2xl' : 'text-lg'}">${escapeHtml(p.avatar || '🎧')}</span>
+              <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+              ${(p.streak || 0) >= 3 ? '<span>🔥</span>' : ''}
+            </div>
+            <div class="font-black text-white shrink-0 ml-2">${scoreLabel}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showPodiumOverlay(playersObj, mode) {
+      const list = sortPlayers(playersObj, mode).slice(0, 3);
+      const order = [
+        { p: list[1], rank: '2', h: 'h-28', color: 'from-slate-300 to-slate-500' },
+        { p: list[0], rank: '1', h: 'h-40', color: 'from-amber-300 to-orange-500' },
+        { p: list[2], rank: '3', h: 'h-20', color: 'from-orange-400 to-amber-700' }
+      ];
+      document.getElementById('podium-content').innerHTML = order.map(slot => {
+        if (!slot.p) return '<div class="flex-1"></div>';
+        const ptsText = mode === 'timeline'
+          ? `${slot.p.cards} kort`
+          : `${(slot.p.score || 0) + (slot.p.bonus || 0)} p`;
+        return `
+          <div class="flex-1 flex flex-col items-center min-w-0">
+            <div class="text-4xl mb-1">${escapeHtml(slot.p.avatar || '🎧')}</div>
+            <div class="text-sm font-black text-white truncate max-w-full">${escapeHtml(slot.p.name)}</div>
+            <div class="text-xs font-bold text-amber-300 mb-2">${ptsText}</div>
+            <div class="w-full ${slot.h} bg-gradient-to-b ${slot.color} rounded-t-2xl flex items-center justify-center text-3xl font-black text-slate-950 shadow-xl">
+              ${slot.rank}
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('overlay-podium').classList.remove('hidden');
+      launchConfetti();
+      playSfx('right');
+    }
+
+    function closePodium() {
+      document.getElementById('overlay-podium').classList.add('hidden');
+      if (role === 'host') {
+        hostState.showPodium = false;
+        pushHostMeta();
+      }
+    }
+
+    // =========================================================
+    // INIT
+    // =========================================================
+    (function init() {
+      renderAvatarPicker('join-avatar-picker', selectedAvatar, 'pickJoinAvatar');
+      if (playerName) document.getElementById('join-name').value = playerName;
+      updateResumeHostButton();
+
+      const params = new URLSearchParams(window.location.search);
+      const tvParam = params.get('tv');
+      const roomParam = params.get('room');
+      if (tvParam) {
+        openTvMode(tvParam.trim().toUpperCase());
+      } else if (roomParam) {
+        const cleanRoom = roomParam.trim().toUpperCase();
+        document.getElementById('join-room').value = cleanRoom;
+        document.getElementById('tv-room-input').value = cleanRoom;
+      }
+    })();
+  </script>
+</body>
+</html>
